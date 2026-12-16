@@ -799,4 +799,47 @@ export const api = {
     });
     return requestJSON(`/api/stacking/demo?${q.toString()}`, { method: "POST" });
   },
+
+  aiBlindTestCatalog: () => requestJSON("/api/ai/blindtest/catalog"),
+
+  aiBlindTestImportRef: (file, label = "", sourceDocId = "") => {
+    const fd = new FormData();
+    fd.append("file", file);
+    if (label) fd.append("label", label);
+    if (sourceDocId) fd.append("source_doc_id", sourceDocId);
+    return requestJSON("/api/ai/blindtest/import-reference", { method: "POST", body: fd });
+  },
+
+  aiBlindTestCreate: (payload) =>
+    requestJSON("/api/ai/blindtest/create", {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    }),
+
+  aiBlindTestImageUrl: (sessionId, view, params = {}) => {
+    const q = new URLSearchParams({
+      stretch: params.stretch || "shared_stf",
+      diff_gain: String(params.diff_gain ?? 8),
+      max_dim: String(params.max_dim ?? 1600),
+      t: String(params.t ?? Date.now()),
+    });
+    return `/api/ai/blindtest/${encodeURIComponent(sessionId)}/image/${encodeURIComponent(view)}?${q.toString()}`;
+  },
+
+  aiBlindTestVote: (sessionId, payload) =>
+    requestJSON(`/api/ai/blindtest/${encodeURIComponent(sessionId)}/vote`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    }),
+
+  aiBlindTestExportCase: (sessionId, payload) =>
+    requestJSON(`/api/ai/blindtest/${encodeURIComponent(sessionId)}/export-case`, {
+      method: "POST",
+      headers: { "Content-Type": "application/json" },
+      body: JSON.stringify(payload),
+    }),
+
+  aiBlindTestSummary: () => requestJSON("/api/ai/blindtest/summary"),
 };

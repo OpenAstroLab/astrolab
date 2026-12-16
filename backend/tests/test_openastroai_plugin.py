@@ -264,6 +264,17 @@ def test_openastroai_real_onnx_mono_and_rgb_inference_and_api() -> None:
     assert meta_str_rgb.get("co_gate_guarded") is True
     assert max(meta_str_rgb["cond_vec"][1], meta_str_rgb["cond_vec"][2]) >= 0.5 - 1e-6
 
+    if ai_mod.ct is not None and (MODEL_DIR / "AstroDeconvRGB_fp16.mlpackage").exists():
+        _, meta_str_rgb_cm = run_ai_task(
+            stretched_plate,
+            profile="openastroai_deconv_rgb",
+            cond_vec=[1.0, 0.85, 0.65],
+            prefer_coreml=True,
+        )
+        assert meta_str_rgb_cm["engine"] == "coreml"
+        assert meta_str_rgb_cm.get("co_gate_guarded") is True
+        assert max(meta_str_rgb_cm["cond_vec"][1], meta_str_rgb_cm["cond_vec"][2]) >= 0.5 - 1e-6
+
     dummy_meta: dict = {}
     ai_mod._append_v30_runtime_advisories(
         dummy_meta,

@@ -13,6 +13,7 @@ from fastapi.staticfiles import StaticFiles
 from PIL import Image, ImageDraw
 
 from backend.api import (
+    ai_blindtest,
     documents,
     jobs,
     processes,
@@ -46,6 +47,7 @@ app.include_router(jobs.router)
 app.include_router(processes.router)
 app.include_router(stacking.router)
 app.include_router(tools.router)
+app.include_router(ai_blindtest.router)
 app.include_router(v95_routes.router)
 app.include_router(v10_routes.router)
 app.include_router(v105_routes.router)

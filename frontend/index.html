@@ -72,6 +72,7 @@
             <div id="more-menu-popover" class="toolbar-popover hidden">
               <div class="toolbar-group-label">挑片与拼接</div>
               <button id="btn-open-blink" type="button" class="more-item">Blink 闪烁挑片</button>
+              <button id="btn-open-ai-blindtest" type="button" class="more-item">AI 匿名 A/B 盲测</button>
               <button id="btn-open-mosaic" type="button" class="more-item">多面板马赛克拼接</button>
               <div class="more-sep"></div>
               <div class="toolbar-group-label">系统</div>
@@ -668,6 +669,158 @@
           <div class="blink-preview-box">
             <img id="blink-preview-img" alt="Blink Preview" class="hidden" />
             <div id="blink-preview-empty" class="muted">无预览图像</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- AI Anonymous A/B Blind-Test & Failure-ROI Modal -->
+  <div id="ai-blindtest-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="AI 匿名 A/B 盲测与差分对比">
+    <div class="modal-panel modal-wide bt-modal-panel">
+      <div class="modal-header">
+        <h3>AI 匿名 A/B 盲测与差分对比 <span class="modal-method">Blind A/B · Diff · ROI</span></h3>
+        <button id="btn-close-ai-blindtest" class="btn btn-subtle">关闭</button>
+      </div>
+      <div class="modal-body bt-grid">
+        <div class="bt-sidebar">
+          <div class="bt-card">
+            <div class="bt-section-title">1. 配对设置（同图共享 STF 拉伸）</div>
+            <label class="bt-field">
+              <span>基准线性原图</span>
+              <select id="bt-source-doc"></select>
+            </label>
+            <label class="bt-field">
+              <span>任务类别</span>
+              <select id="bt-task">
+                <option value="deconv">反卷积 (Deconv / BXT 对照)</option>
+                <option value="starless">去星 (StarSep / SXT 对照)</option>
+                <option value="denoise">降噪 (Denoise / NXT 对照)</option>
+              </select>
+            </label>
+            <label class="bt-field">
+              <span>方案 A</span>
+              <select id="bt-cand-a"></select>
+              <input id="bt-cand-a-label" type="text" placeholder="可选自定义名称（如 OpenAstroAI v3.0）" />
+            </label>
+            <label class="bt-field">
+              <span>方案 B（可导入外部 BXT/SXT/NXT）</span>
+              <select id="bt-cand-b"></select>
+              <div style="display:flex;gap:6px;">
+                <input id="bt-cand-b-label" type="text" placeholder="如 BXT v2 / SXT v2" style="flex:1;" />
+                <label class="mini-btn" style="cursor:pointer;white-space:nowrap;">
+                  导入参考图
+                  <input id="bt-import-ref-input" type="file" accept=".fit,.fits,.fts,.xisf,.tif,.tiff,.png,.jpg,.jpeg" hidden />
+                </label>
+              </div>
+            </label>
+            <details class="bt-rig-details">
+              <summary>器材与曝光元数据（用于独立器材复现统计）</summary>
+              <div class="bt-rig-grid">
+                <input id="bt-rig-telescope" type="text" placeholder="望远镜（如 200mm F4 牛反 / RASA8）" />
+                <input id="bt-rig-camera" type="text" placeholder="相机（如 ASI2600MM / IMX571）" />
+                <input id="bt-rig-filter" type="text" placeholder="滤镜/波段（如 Ha / OIII / OSC）" />
+                <input id="bt-rig-exposure" type="text" placeholder="总曝光（如 300s×40）" />
+              </div>
+            </details>
+            <label class="bt-check-row">
+              <input id="bt-blind-mode" type="checkbox" checked />
+              <span>启用匿名盲测（随机打乱 L/R，投票后揭盲）</span>
+            </label>
+            <button id="btn-bt-start" type="button" class="btn btn-cyan" style="width:100%;justify-content:center;">开始匿名 A/B 盲测</button>
+          </div>
+
+          <div id="bt-vote-section" class="bt-card hidden">
+            <div class="bt-section-title">2. 盲测判决与失败归因</div>
+            <div class="bt-vote-btns">
+              <button type="button" class="mini-btn bt-vote-l" data-bt-vote="left">选左 (L)</button>
+              <button type="button" class="mini-btn bt-vote-r" data-bt-vote="right">选右 (R)</button>
+              <button type="button" class="mini-btn" data-bt-vote="tie">平局</button>
+              <button type="button" class="mini-btn bt-vote-bad" data-bt-vote="both_bad">双输 (都不行)</button>
+            </div>
+            <div id="bt-failure-tags" class="bt-tag-grid"></div>
+            <textarea id="bt-notes" rows="2" placeholder="补充观察（如：左上角亮星双环残留、星系核变糊）"></textarea>
+            <div class="bt-roi-header">
+              <span>已框选失败 ROI</span>
+              <button id="btn-bt-clear-rois" type="button" class="mini-btn">清空</button>
+            </div>
+            <div id="bt-roi-list" class="bt-roi-list"></div>
+            <div id="bt-reveal-box" class="bt-reveal-box hidden"></div>
+            <div class="bt-export-block">
+              <label class="bt-check-row">
+                <input id="bt-export-consent" type="checkbox" />
+                <span>我授权在本地导出当前原始/ROI 失败案例包</span>
+              </label>
+              <label class="bt-check-row">
+                <input id="bt-export-full" type="checkbox" />
+                <span>同时打包完整 32-bit FITS（否则仅导出 ROI + 64px 上下文）</span>
+              </label>
+              <button id="btn-bt-export-case" type="button" class="btn btn-amber" style="width:100%;justify-content:center;">导出失败案例包 (.zip)</button>
+            </div>
+          </div>
+
+          <div class="bt-card">
+            <div class="bt-section-title">3. 盲测统计与开训红线</div>
+            <div id="bt-summary-box" class="bt-summary-box"></div>
+          </div>
+        </div>
+
+        <div class="bt-stage">
+          <div class="bt-toolbar">
+            <div class="bt-btn-group">
+              <button type="button" class="mini-btn active" data-bt-view="side">并排 L | R</button>
+              <button type="button" class="mini-btn" data-bt-view="split">卷帘</button>
+              <button type="button" class="mini-btn" data-bt-view="blink">闪烁</button>
+              <button type="button" class="mini-btn" data-bt-view="diff_lr">差分 L-R</button>
+              <button type="button" class="mini-btn" data-bt-view="diff_l_src">L-原图</button>
+              <button type="button" class="mini-btn" data-bt-view="diff_r_src">R-原图</button>
+              <button type="button" class="mini-btn" data-bt-view="source">原图</button>
+            </div>
+            <select id="bt-stretch-mode" class="bt-mini-select">
+              <option value="shared_stf">共享 Auto-STF</option>
+              <option value="strong_stf">强拉伸（查暗场光环）</option>
+              <option value="linear">线性</option>
+            </select>
+            <div id="bt-diff-gain-wrap" class="bt-inline-ctrl hidden">
+              <span>增益</span>
+              <input id="bt-diff-gain" type="range" min="1" max="30" step="1" value="8" />
+              <span id="bt-diff-gain-val" class="mono">8×</span>
+            </div>
+            <div id="bt-split-wrap" class="bt-inline-ctrl hidden">
+              <span>卷帘</span>
+              <input id="bt-split-pos" type="range" min="5" max="95" step="1" value="50" />
+            </div>
+            <button id="btn-bt-blink-swap" type="button" class="mini-btn hidden">切换 L/R (Space)</button>
+            <div class="bt-btn-group">
+              <button type="button" class="mini-btn" data-bt-zoom="fit">适配</button>
+              <button type="button" class="mini-btn" data-bt-zoom="1">100%</button>
+              <button type="button" class="mini-btn" data-bt-zoom="2">200%</button>
+              <button type="button" class="mini-btn" data-bt-zoom="4">400%</button>
+            </div>
+            <button id="btn-bt-roi-mode" type="button" class="mini-btn">框选失败 ROI</button>
+          </div>
+          <div id="bt-stage-status" class="bt-stage-status mono muted">选择基准原图与两个方案后点击“开始匿名 A/B 盲测”</div>
+          <div class="bt-canvas-wrap">
+            <div id="bt-stage-empty" class="muted">等待创建匿名 A/B 对比会话...</div>
+            <div id="bt-side-grid" class="bt-side-grid hidden">
+              <div id="bt-pane-left" class="bt-pane">
+                <div id="bt-left-title" class="bt-pane-badge">方案 L（匿名）</div>
+                <img id="bt-img-left" class="bt-img" alt="Candidate L" draggable="false" />
+                <canvas id="bt-overlay-left" class="bt-overlay"></canvas>
+              </div>
+              <div id="bt-pane-right" class="bt-pane">
+                <div id="bt-right-title" class="bt-pane-badge">方案 R（匿名）</div>
+                <img id="bt-img-right" class="bt-img" alt="Candidate R" draggable="false" />
+                <canvas id="bt-overlay-right" class="bt-overlay"></canvas>
+              </div>
+            </div>
+            <div id="bt-single-stage" class="bt-pane bt-single-stage hidden">
+              <div id="bt-single-label" class="bt-pane-badge">视图</div>
+              <img id="bt-single-img-base" class="bt-img" alt="Base View" draggable="false" />
+              <img id="bt-single-img-top" class="bt-img bt-img-top hidden" alt="Split Top View" draggable="false" />
+              <div id="bt-split-divider" class="bt-split-divider hidden"></div>
+              <canvas id="bt-overlay-single" class="bt-overlay"></canvas>
+            </div>
           </div>
         </div>
       </div>

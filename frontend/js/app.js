@@ -1,6 +1,7 @@
 /** Main AstroLab v9.0 darkroom application controller. */
 
 import { api } from "./api.js?v=workflow-demo";
+import { initAiBlindTestModal } from "./ai_blindtest.js";
 import { initBlinkModal } from "./blink.js";
 import { initCommandPalette } from "./command_palette.js?v=canvas-shell-1";
 import { CurvesEditor } from "./curves.js";
@@ -6405,6 +6406,7 @@ async function bootstrap() {
   initCanvasShell();
   initWorkflowAndRecipes();
   initBlinkModal();
+  initAiBlindTestModal();
   initStackingModal(async (fit) => {
     await refreshWorkspace(fit);
     renderInspector();

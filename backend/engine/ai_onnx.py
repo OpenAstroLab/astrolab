@@ -1349,13 +1349,6 @@ def run_coreml_tiled(
     psf_info: dict[str, Any] | None = None
     if psf_meta is not None:
         psf_hwc, psf_info = _resolve_psf_map(work, psf_map)
-    eff_cond_vec, co_gate_guarded = _guard_rgb_deconv_cogate(
-        prep["orig_cond_vec"],
-        eff_cond_vec,
-        expected_c=expected_c,
-        eff_task_low=eff_task_low,
-        deconv_damped=bool(prep["deconv_damped"]),
-    )
 
     cond_arr = _build_cond_batch_from_shape(cond_meta["shape"], eff_cond_vec, 1) if cond_meta is not None else None
 
