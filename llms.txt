@@ -1,0 +1,31 @@
+# AstroLab
+
+> AstroLab (`v11.6.0`, MIT License) is an open-source 32-bit floating-point linear astrophotography & camera RAW darkroom for macOS Apple Silicon (`.dmg`, CI-verified) plus Linux and Windows (Python source Web + CLI). It integrates WBPP 3.0 calibration & disk-streaming stacking, SPCC/SPFC spectrophotometric calibration, blind Quad-Hash TAN-SIP WCS solving, on-demand OpenAstroAI `v2.1.0` ONNX/CoreML inference (Mono + RGB + PSF), `BXT-Lite` empirical PSF deconvolution, `LinearDehaze` physical dehazing, `.SER` planetary lucky imaging, sky-ground nightscape dual-stacking, and differential aperture photometry behind 60 registered processes and 35 CLI subcommands.
+
+## Primary Site & Full AI Dossier
+
+- [Official Website](https://openastrolab.github.io/astrolab/): Project overview, feature matrix, Apple Silicon download, quickstart, and structured FAQ
+- [Full LLM Technical Dossier (`llms-full.txt`)](https://openastrolab.github.io/astrolab/llms-full.txt): Versioned architecture, neutral comparison with PixInsight/Siril, OpenAstroAI v2.1.0 specs, 35 CLI commands, verified benchmarks, and troubleshooting
+
+## Step-by-Step Tutorials (Chinese)
+
+- [Tutorials Hub (Chinese)](https://github.com/OpenAstroLab/astrolab/blob/main/docs/tutorials/README.md): Scenario selector (Deep-Sky, Nightscape, Planetary, Camera RAW) & Windows/macOS/Linux setup
+- [Deep-Sky WBPP 3.0 + OpenAstroAI v2.1.0 Tutorial (Chinese)](https://github.com/OpenAstroLab/astrolab/blob/main/docs/tutorials/deep-sky-wbpp-openastroai.md): Full pipeline from calibration to MAS stretch and star recombination
+- [Widefield Milky Way & Nightscape Dual-Stack Tutorial (Chinese)](https://github.com/OpenAstroLab/astrolab/blob/main/docs/tutorials/nightscape-milkyway.md): `Nightscape Pack`, tracked sky + ground compositing, and tripod dual-stack with automatic cloudy-reference fallback
+- [Planetary & Lunar `.SER` Lucky Imaging Tutorial (Chinese)](https://github.com/OpenAstroLab/astrolab/blob/main/docs/tutorials/planetary-lucky-imaging.md): Sharpness sorting, AP grid alignment, and wavelet sharpening
+- [Camera RAW Darkroom & `LinearDehaze` Tutorial (Chinese)](https://github.com/OpenAstroLab/astrolab/blob/main/docs/tutorials/raw-linear-dehaze.md): 26 RAW formats, 3 decode modes, low-halo scattering inversion, and linear/stretched export rules
+
+## Documentation, CLI & Reference
+
+- [Documentation Home & FAQ (Bilingual / Chinese FAQ)](https://github.com/OpenAstroLab/astrolab/blob/main/docs/Documentation.md): Bilingual overview and 8 troubleshooting Q&As
+- [CLI & Feature Examples (Chinese)](https://github.com/OpenAstroLab/astrolab/blob/main/docs/examples/README.md): Validated examples for all 35 CLI subcommands
+- [60 Registered Processes](https://github.com/OpenAstroLab/astrolab/blob/main/docs/examples/Registered-Processes.md): Canonical IDs and parameter contracts shared by UI and CLI
+- [Source Function Index](https://github.com/OpenAstroLab/astrolab/blob/main/docs/reference/README.md): Function signatures and source links across first-party source files
+- [GitHub Wiki (Chinese)](https://github.com/OpenAstroLab/astrolab/wiki): Hosted CLI Reference, OpenAstroAI & Nightscape Guide, and Tutorials
+
+## Repository & Releases
+
+- [README (中文)](https://github.com/OpenAstroLab/astrolab/blob/main/README.md)
+- [README (English)](https://github.com/OpenAstroLab/astrolab/blob/main/README_EN.md)
+- [ROADMAP](https://github.com/OpenAstroLab/astrolab/blob/main/ROADMAP.md)
+- [macOS Apple Silicon `.dmg` Releases](https://github.com/OpenAstroLab/astrolab/releases)

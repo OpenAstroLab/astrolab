@@ -1,0 +1,855 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <meta name="description" content="AstroLab 是 32-bit 线性天文摄影工作台，支持 FITS、RAW、WBPP 校准叠加、WCS 解算和可重放处理配方。" />
+  <title>AstroLab v11.6 — macOS 天文摄影专业暗房</title>
+  <link rel="stylesheet" href="/styles.css?v=canvas-shell-1" />
+  <link rel="stylesheet" href="/canvas_shell.css?v=canvas-shell-1" />
+</head>
+<body>
+  <div id="app" class="app-shell">
+    <header class="topbar">
+      <div class="topbar-left">
+        <button id="btn-toggle-left" class="icon-pill active" title="展开或收起处理面板" aria-label="处理面板" aria-controls="processing-dock" aria-expanded="true">
+          <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true">
+            <rect x="1.5" y="2.5" width="13" height="11" rx="2" />
+            <line x1="6" y1="2.5" x2="6" y2="13.5" />
+          </svg>
+        </button>
+        <div class="brand">
+          <span class="brand-name">AstroLab</span>
+        </div>
+        <div class="header-group">
+          <button id="btn-open-image" type="button" class="quiet-btn open-image-btn" title="打开 FITS / XISF / TIFF / RAW / PNG">打开图像</button>
+          <input id="file-upload-input" type="file" accept=".fit,.fits,.fts,.xisf,.tif,.tiff,.png,.jpg,.jpeg,.webp,.arw,.srf,.sr2,.cr2,.cr3,.crw,.nef,.nrw,.raf,.orf,.rw2,.raw,.pef,.dng,.rwl,.3fr,.fff,.iiq,.srw,.erf,.mrw,.dcr,.kdc,.mef,.mos,.x3f,.gpr" multiple hidden />
+          <div class="toolbar-menu">
+            <button id="btn-file-menu" type="button" class="quiet-btn" aria-controls="file-popover" aria-expanded="false">文件 ▾</button>
+            <div id="file-popover" class="toolbar-popover hidden">
+              <button id="btn-open-project" type="button" class="more-item">打开 .astrolab 工程</button>
+              <input id="project-upload-input" type="file" accept=".astrolab,.zip" hidden />
+              <button id="btn-save-project" type="button" class="more-item" title="保存 .astrolab 工程" disabled>保存工程</button>
+              <button id="btn-load-demo" type="button" class="more-item">示例 · M51 漩涡星系</button>
+              <div class="popover-field">
+                <label for="raw-import-mode">RAW 导入模式</label>
+                <select id="raw-import-mode">
+                  <option value="astro_linear" selected>天文线性</option>
+                  <option value="photo_wb">摄影色彩</option>
+                  <option value="cfa">原始 CFA</option>
+                </select>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
+      <div class="workflow-bar">
+        <button id="btn-command-palette" type="button" class="cs-palette-trigger" title="搜索工具、步骤和命令（⌘K）" aria-haspopup="dialog">
+          <svg width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" aria-hidden="true"><circle cx="11" cy="11" r="6.5" /><path d="m16 16 4.5 4.5" /></svg>
+          <span>搜索任何工具</span><kbd>⌘K</kbd>
+        </button>
+        <button id="btn-open-stacking" type="button" class="stage-tab stack-stage" title="WBPP 校准、配准与叠加">叠加</button>
+        <nav class="stage-tabs" role="tablist" aria-label="暗房阶段">
+          <button id="btn-tab-develop" class="stage-tab active" data-tab="develop" role="tab" aria-selected="true" aria-controls="tab-develop-panel">冲洗</button>
+          <button id="btn-tab-edit" class="stage-tab" data-tab="edit" role="tab" aria-selected="false" aria-controls="tab-edit-panel" tabindex="-1">编辑</button>
+          <button id="btn-tab-pro" class="stage-tab library-stage" data-tab="pro" data-ui-mode="pro" role="tab" aria-selected="false" aria-controls="tab-pro-panel" tabindex="-1">工具库</button>
+        </nav>
+      </div>
+      <div class="topbar-right">
+        <div class="toolbar-edit-actions">
+          <div class="toolbar-history-actions" role="group" aria-label="撤销和重做">
+            <button id="btn-undo" class="icon-pill" title="撤销（⌘Z）" aria-label="撤销" disabled>↶</button>
+            <button id="btn-redo" class="icon-pill" title="重做（⌘⇧Z）" aria-label="重做" disabled>↷</button>
+          </div>
+          <div class="toolbar-menu preset-menu-wrap">
+            <button id="btn-preset-popover" type="button" class="quiet-btn" aria-controls="preset-popover" aria-expanded="false" disabled>预设 ▾</button>
+            <div id="preset-popover" class="preset-popover toolbar-popover hidden">
+              <div id="preset-grid" class="preset-grid"></div>
+            </div>
+          </div>
+          <div class="toolbar-menu">
+            <button id="btn-more-menu" type="button" class="icon-pill" title="挑片、拼接和算法基准" aria-label="更多工作台" aria-controls="more-menu-popover" aria-expanded="false">···</button>
+            <div id="more-menu-popover" class="toolbar-popover hidden">
+              <div class="toolbar-group-label">挑片与拼接</div>
+              <button id="btn-open-blink" type="button" class="more-item">Blink 闪烁挑片</button>
+              <button id="btn-open-mosaic" type="button" class="more-item">多面板马赛克拼接</button>
+              <div class="more-sep"></div>
+              <div class="toolbar-group-label">系统</div>
+              <button id="btn-open-benchmark" type="button" class="more-item">算法基准</button>
+            </div>
+          </div>
+        </div>
+        <div class="toolbar-output-actions">
+          <button id="btn-toggle-library" type="button" class="quiet-btn" title="工具库（T）" aria-controls="library-dock" aria-expanded="false">工具库</button>
+          <button id="btn-export-modal" type="button" class="btn-export-gold" disabled>导出图像</button>
+          <button id="btn-toggle-right" class="quiet-btn drawer-trigger" title="展开或收起图像、快照与历史" aria-label="图像与历史" aria-controls="review-dock" aria-expanded="false">
+            <svg width="15" height="15" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="1.35" aria-hidden="true">
+              <rect x="1.5" y="2.5" width="13" height="11" rx="2" />
+              <line x1="10.5" y1="2.5" x2="10.5" y2="13.5" />
+            </svg>
+            <span class="drawer-label">图像与历史</span>
+            <span id="doc-count" class="drawer-badge mono">0</span>
+          </button>
+        </div>
+      </div>
+    </header>
+
+    <main id="workbench" class="workbench">
+      <!-- Floating histogram and preview controls (H) -->
+      <div id="hud-dock" class="cs-hud" aria-label="直方图与预览">
+        <details id="hist-details" class="darkroom-fold" open>
+          <summary class="fold-head">
+            <span>直方图</span>
+            <span class="fold-actions" onclick="event.stopPropagation()">
+              <button id="btn-hist-z1" class="mini-btn active" data-hzoom="1" title="全动态区间 0–1">1x</button>
+              <button id="btn-hist-z4" class="mini-btn" data-hzoom="4" title="放大暗部区间 0–0.25">4x</button>
+              <button id="btn-hist-z16" class="mini-btn" data-hzoom="16" title="微距检视背景峰 0–0.0625">16x</button>
+              <button id="btn-hist-log" class="mini-btn active" title="切换对数 / 线性纵轴">Log</button>
+            </span>
+          </summary>
+          <div class="hist-wrap">
+            <canvas id="histogram-canvas" width="284" height="68" aria-label="图像亮度直方图"></canvas>
+          </div>
+          <div id="hist-stats" class="hist-stats mono"></div>
+        </details>
+        <div class="preview-adjustments">
+          <details id="stf-manual-details" class="stf-manual-details">
+            <summary class="stf-manual-summary">手动 STF</summary>
+            <div id="stf-manual-box" class="stf-manual-box">
+              <div class="stf-manual-head">
+                <label for="stf-channel-sel" class="muted">通道</label>
+                <div style="display:flex;gap:4px;align-items:center;">
+                  <select id="stf-channel-sel" aria-label="手动 STF 目标通道">
+                    <option value="ALL">RGB 联动</option>
+                    <option value="0">R 通道</option>
+                    <option value="1">G 通道</option>
+                    <option value="2">B 通道</option>
+                  </select>
+                  <button id="btn-stf-auto-reset" class="mini-btn" title="重置为 Auto-STF 参数">Auto</button>
+                </div>
+              </div>
+              <div class="stf-mini-row">
+                <label for="stf-sl-shadows">黑点</label>
+                <input id="stf-sl-shadows" type="range" min="0" max="0.5" step="0.001" value="0" />
+                <input id="stf-sl-shadows-num" type="number" class="param-num-input mono" min="0" max="0.5" step="0.001" value="0.000" aria-label="STF 黑点精确值" />
+                <span id="stf-sl-shadows-val" class="sr-only">0.000</span>
+              </div>
+              <div class="stf-mini-row">
+                <label for="stf-sl-midtones">中灰</label>
+                <input id="stf-sl-midtones" type="range" min="0.002" max="0.998" step="0.002" value="0.5" />
+                <input id="stf-sl-midtones-num" type="number" class="param-num-input mono" min="0.002" max="0.998" step="0.002" value="0.500" aria-label="STF 中灰精确值" />
+                <span id="stf-sl-midtones-val" class="sr-only">0.500</span>
+              </div>
+              <div class="stf-mini-row">
+                <label for="stf-sl-highlights">高光</label>
+                <input id="stf-sl-highlights" type="range" min="0.5" max="1.0" step="0.005" value="1.0" />
+                <input id="stf-sl-highlights-num" type="number" class="param-num-input mono" min="0.5" max="1.0" step="0.005" value="1.000" aria-label="STF 高光精确值" />
+                <span id="stf-sl-highlights-val" class="sr-only">1.000</span>
+              </div>
+            </div>
+          </details>
+          <details id="gpu-display-details" class="stf-manual-details">
+            <summary class="stf-manual-summary">实时调光</summary>
+            <div class="stf-manual-box">
+              <div class="stf-manual-head">
+                <span class="muted">画布预览</span>
+                <button id="btn-gpu-adj-reset" type="button" class="mini-btn">重置</button>
+              </div>
+              <div class="stf-mini-row">
+                <label for="gpu-sl-ev">曝光</label>
+                <input id="gpu-sl-ev" type="range" min="-3.0" max="3.0" step="0.05" value="0" />
+                <input id="gpu-sl-ev-num" type="number" class="param-num-input mono" min="-3.0" max="3.0" step="0.05" value="0.00" aria-label="GPU 曝光精确值" />
+                <span id="gpu-sl-ev-val" class="sr-only">+0.00</span>
+              </div>
+              <div class="stf-mini-row">
+                <label for="gpu-sl-wb-temp">色温</label>
+                <input id="gpu-sl-wb-temp" type="range" min="-1.0" max="1.0" step="0.02" value="0" />
+                <input id="gpu-sl-wb-temp-num" type="number" class="param-num-input mono" min="-1.0" max="1.0" step="0.02" value="0.00" aria-label="GPU 色温精确值" />
+                <span id="gpu-sl-wb-temp-val" class="sr-only">0.00</span>
+              </div>
+              <div class="stf-mini-row">
+                <label for="gpu-sl-wb-tint">色调</label>
+                <input id="gpu-sl-wb-tint" type="range" min="-1.0" max="1.0" step="0.02" value="0" />
+                <input id="gpu-sl-wb-tint-num" type="number" class="param-num-input mono" min="-1.0" max="1.0" step="0.02" value="0.00" aria-label="GPU 色调精确值" />
+                <span id="gpu-sl-wb-tint-val" class="sr-only">0.00</span>
+              </div>
+              <div class="stf-mini-row">
+                <label for="gpu-sl-contrast">对比</label>
+                <input id="gpu-sl-contrast" type="range" min="-0.5" max="0.8" step="0.02" value="0" />
+                <input id="gpu-sl-contrast-num" type="number" class="param-num-input mono" min="-0.5" max="0.8" step="0.02" value="0.00" aria-label="GPU 对比度精确值" />
+                <span id="gpu-sl-contrast-val" class="sr-only">0.00</span>
+              </div>
+            </div>
+          </details>
+        </div>
+      </div>
+
+      <!-- Tool library drawer (T) -->
+      <aside id="library-dock" class="cs-library" aria-label="工具库" inert>
+        <div class="cs-library-head"><span>工具库</span><button id="btn-library-close" type="button" class="mini-btn" aria-label="关闭工具库">关闭</button></div>
+        <div id="tab-pro-panel" class="tab-zone hidden" role="tabpanel" aria-labelledby="btn-tab-pro">
+          <div class="tool-search-row">
+            <input id="process-search" type="search" placeholder="搜索工具（/）" aria-label="搜索工具" aria-controls="process-explorer" autocomplete="off" />
+            <span id="process-tier-summary" class="mono muted" role="status"></span>
+          </div>
+          <div id="process-explorer" class="process-tree-pro">
+            <div id="process-categories" role="group" aria-label="工具分类"></div>
+            <div id="process-results" role="group" aria-label="搜索结果" hidden></div>
+          </div>
+        </div>
+      </aside>
+
+      <!-- Left Darkroom Control Panel (Fixed Histogram + EXIF + Stepper + Scrollable Sliders + Sticky Footer) -->
+      <aside id="processing-dock" class="dock dock-left" aria-label="处理面板">
+
+        <!-- Tab 1: Develop Stepper (冲洗 1→4) -->
+        <div id="tab-develop-panel" class="tab-zone" role="tabpanel" aria-labelledby="btn-tab-develop">
+          <div class="stepper-head">
+            <span class="stepper-title">线性处理</span>
+          </div>
+          <div id="develop-stepper" class="stepper-row"></div>
+          <div id="develop-subtools" class="subtool-row hidden"></div>
+        </div>
+
+        <!-- Tab 2: Edit Stepper (编辑 1→4) -->
+        <div id="tab-edit-panel" class="tab-zone hidden" role="tabpanel" aria-labelledby="btn-tab-edit">
+          <div class="stepper-head">
+            <span class="stepper-title">成片编辑</span>
+            <span id="stretch-stage-hint" class="stage-hint mono">线性状态</span>
+          </div>
+          <div id="edit-stepper" class="stepper-row"></div>
+          <div id="edit-subtools" class="subtool-row hidden"></div>
+        </div>
+
+
+        <!-- Scrollable Active Tool Inspector (Middle Fill) -->
+        <section class="inspector-section">
+          <div class="inspector-head">
+            <span id="sheet-step-badge" class="cs-step-badge" hidden></span>
+            <h2 id="inspector-title">自动裁边</h2>
+            <span id="inspector-tier-badge" class="tier-pill"></span>
+            <span class="cs-sheet-actions">
+              <button id="btn-sheet-alternatives" type="button" class="mini-btn" title="在工具库中查看这一步的其他算法">其他算法</button>
+              <button id="btn-sheet-next" type="button" class="mini-btn" hidden>下一步 ›</button>
+              <button id="btn-sheet-close" type="button" class="mini-btn cs-sheet-close" title="收起参数（Esc）" aria-label="收起参数">收起</button>
+            </span>
+          </div>
+          <div id="sheet-mask-bar" class="cs-mask-bar" role="group" aria-label="局部蒙版" hidden></div>
+          <div id="inspector-body" class="inspector-body"></div>
+        </section>
+
+        <footer id="step-nav-footer" class="step-nav-footer">
+          <button id="btn-step-prev" type="button" class="quiet-btn step-nav-btn">‹ 上一步</button>
+          <span id="step-progress-text" class="mono muted" aria-live="polite">1 / 4</span>
+          <button id="btn-step-next" type="button" class="btn-step-next">下一步 ›</button>
+        </footer>
+      </aside>
+
+      <!-- Center Pure Darkroom Canvas (WebGL2 Half-Float + 2D Vector HUD) -->
+      <section class="viewport-stage">
+        <div id="viewport-container" class="viewport-container">
+          <canvas id="viewport-webgl-canvas" aria-label="WebGL2 天文暗房主预览层"></canvas>
+          <canvas id="viewport-canvas" aria-label="暗房交互与标注叠加画布"></canvas>
+
+          <div id="viewport-empty" class="viewport-empty">
+            <div class="empty-hero">
+              <h2>打开一张图像</h2>
+              <p>拖入 FITS、XISF、TIFF 或 RAW。</p>
+              <div class="empty-actions">
+                <button id="btn-empty-open-image" type="button" class="quiet-btn open-image-btn">选择图像</button>
+                <button id="btn-empty-stack" type="button" class="quiet-btn">叠加亮场</button>
+                <button id="btn-empty-demo" type="button" class="quiet-btn text-btn">试用示例</button>
+              </div>
+            </div>
+          </div>
+
+          <div id="dbe-hint-banner" class="dbe-banner hidden">
+            <span>点暗空添加采样，点采样框移除。</span>
+          </div>
+          <div id="roi-hint-banner" class="dbe-banner hidden">
+            <span>框选暗空作为背景参考。</span>
+          </div>
+          <div id="live-preview-badge" class="dbe-banner hidden">
+            <span>预览中，点击「应用」提交。</span>
+          </div>
+          <div id="clone-hint-banner" class="dbe-banner hidden">
+            <span>Shift + 点击取样，单击或拖动修补。</span>
+          </div>
+          <div id="ruler-hint-banner" class="dbe-banner hidden">
+            <span>拖动测量角距和方位角。</span>
+          </div>
+          <div id="game-hint-banner" class="dbe-banner hidden">
+            <span>拖动绘制椭圆选区。</span>
+          </div>
+          <div id="preview-roi-banner" class="dbe-banner hidden">
+            <span>框选区域进行 1:1 预览。</span>
+          </div>
+          <div id="psf-probe-banner" class="dbe-banner hidden">
+            <span>点击星点测量 PSF。</span>
+          </div>
+          <div id="local-mask-banner" class="dbe-banner hidden">
+            <span>拖动手柄调节遮罩。</span>
+          </div>
+          <div id="psf-probe-card" class="psf-probe-card hidden">
+            <div class="psf-probe-head">
+              <span class="mono" style="font-weight:600;color:var(--accent-amber);">单星 PSF 测光探针</span>
+              <button id="btn-close-psf-probe" class="mini-btn" title="关闭探针浮窗">×</button>
+            </div>
+            <div id="psf-probe-metrics" class="psf-probe-metrics mono">点击星点测量...</div>
+            <canvas id="psf-probe-chart" width="248" height="72" aria-label="星点径向亮度分布曲线"></canvas>
+          </div>
+          <div id="blink-badge" class="blink-badge hidden">对比视图：上一步</div>
+        </div>
+
+        <nav id="pipeline-rail" class="pipeline-rail" aria-label="处理流程"></nav>
+        <div id="dbe-canvas-tools" class="dbe-canvas-tools hidden">
+          <span id="dbe-canvas-count" class="mono muted" role="status">0 个采样点</span>
+          <button id="btn-dbe-params" type="button" class="quiet-btn" aria-controls="processing-dock">DBE 参数</button>
+        </div>
+        <div id="canvas-doc-tabs" class="canvas-doc-tabs hidden" role="group" aria-label="打开的图像"></div>
+        <footer class="probe-bar">
+          <div class="probe-left">
+            <span id="canvas-doc-meta" class="mono muted">未打开图像</span>
+            <button id="btn-footer-history" type="button" class="footer-hist-pill mono" aria-controls="review-history-panel" disabled>历史</button>
+            <span id="operation-status" class="op-status" role="status" aria-live="polite" aria-label="操作状态"><span id="status-message" class="muted"></span></span>
+          </div>
+          <div class="probe-telemetry mono muted">
+            <span id="probe-xy">— , —</span>
+            <span id="probe-linear">—</span>
+            <span id="probe-adu">—</span>
+          </div>
+          <div class="probe-tools">
+            <div class="view-group" role="group" aria-label="缩放">
+              <button id="btn-zoom-fit" class="hud-btn" aria-pressed="false" title="适应窗口">适应</button>
+              <button id="btn-zoom-100" class="hud-btn" title="原始像素">1:1</button>
+              <span id="zoom-readout" class="hud-readout mono">100%</span>
+            </div>
+            <div class="view-group" role="group" aria-label="画布预览">
+              <button id="btn-stf-toggle" class="hud-btn btn-toggle active" aria-pressed="true" title="自动屏幕拉伸预览（A）">STF</button>
+              <button id="btn-split-toggle" class="hud-btn btn-toggle" aria-pressed="false" title="左右分屏对比，按住空格可闪烁">对比</button>
+              <button id="btn-quick-local-mask" class="hud-btn btn-toggle" title="分区遮罩（M）">遮罩</button>
+            </div>
+            <div class="toolbar-menu">
+              <button id="btn-view-menu" type="button" class="hud-btn" aria-controls="view-popover" aria-expanded="false">视图 ▾</button>
+              <div id="view-popover" class="toolbar-popover view-popover hidden">
+                <div class="toolbar-group-label">缩放</div>
+                <button id="btn-zoom-400" class="more-item">4:1 像素微距</button>
+                <button id="btn-loupe-toggle" class="more-item">放大镜</button>
+                <button id="btn-sync-view" class="more-item">同步缩放和平移</button>
+                <div class="more-sep"></div>
+                <div class="toolbar-group-label">拉伸与遮罩</div>
+                <button id="btn-stf-link" class="more-item active">✓ STF 三通道联动</button>
+                <button id="btn-stf-bake" class="more-item">固化 STF 至像素</button>
+                <button id="btn-mask-overlay" class="more-item">显示遮罩覆盖</button>
+                <div class="more-sep"></div>
+                <div class="toolbar-group-label">标注与测量</div>
+                <button id="btn-wcs-overlay" class="more-item">WCS 天球星图</button>
+                <button id="btn-ruler-mode" class="more-item">天球角距尺</button>
+                <button id="btn-preview-roi" class="more-item">局部快测框</button>
+                <button id="btn-psf-probe" class="more-item">PSF 测光探针</button>
+                <div class="more-sep"></div>
+                <button id="btn-guided-mode" class="more-item" aria-pressed="false">引导高对比模式 (Skydive)</button>
+              </div>
+            </div>
+          </div>
+        </footer>
+      </section>
+
+      <aside id="review-dock" class="dock dock-right-drawer" aria-label="图像与历史" inert>
+        <div class="review-tabs" role="tablist" aria-label="检查面板">
+          <button id="btn-review-images" type="button" role="tab" aria-selected="true" aria-controls="review-images-panel" data-review-tab="images">图像</button>
+          <button id="btn-open-snapshots" type="button" role="tab" aria-selected="false" aria-controls="snapshots-section" data-review-tab="snapshots" tabindex="-1">快照</button>
+          <button id="btn-review-history" type="button" role="tab" aria-selected="false" aria-controls="review-history-panel" data-review-tab="history" tabindex="-1">历史</button>
+        </div>
+        <section id="review-images-panel" class="panel-section review-documents" role="tabpanel" aria-labelledby="btn-review-images">
+          <div class="gallery-header"><span id="review-image-summary"></span></div>
+          <div id="document-list" class="document-gallery" aria-label="图像缩略图"></div>
+          <template id="document-card-template">
+            <div class="doc-item" role="group">
+              <button type="button" class="doc-select">
+                <span class="doc-preview"><img alt="" loading="lazy" decoding="async" /></span>
+                <span class="doc-name"></span>
+              </button>
+              <div class="doc-actions">
+                <button type="button" class="icon-btn" data-action="info" title="质量检测与 FITS 信息" aria-label="图像信息">ⓘ</button>
+                <button type="button" class="icon-btn" data-action="dup" title="复制图像" aria-label="复制图像">⎘</button>
+                <button type="button" class="icon-btn" data-action="close" title="关闭图像" aria-label="关闭图像">×</button>
+              </div>
+            </div>
+          </template>
+          <details id="exif-card-details" class="darkroom-fold hidden">
+            <summary class="fold-head">
+              <span>相机信息与 RAW 模式</span>
+              <span id="exif-raw-badge" class="tier-pill mono">RAW</span>
+            </summary>
+            <div id="exif-card-body" class="exif-card-body"></div>
+          </details>
+        </section>
+
+        <section id="snapshots-section" class="panel-section hidden" role="tabpanel" aria-labelledby="btn-open-snapshots">
+          <div class="section-header">
+            <span><span id="snapshot-count" class="mono">0</span> 个版本</span>
+            <button id="btn-batch-export-snapshots" class="mini-btn" title="将快照和当前图像打包为 ZIP">导出 ZIP</button>
+          </div>
+          <div class="snapshot-create-row">
+            <input id="snapshot-name-input" type="text" placeholder="快照名称" aria-label="快照版本名" />
+            <button id="btn-create-snapshot" class="mini-btn" type="button">保存快照</button>
+          </div>
+          <div id="snapshot-list" class="scroll-list"></div>
+        </section>
+
+        <section id="review-history-panel" class="panel-section hidden" role="tabpanel" aria-labelledby="btn-review-history">
+          <div class="section-header">
+            <span><span id="history-count" class="mono">0</span> 步</span>
+            <div class="header-actions">
+              <button id="btn-open-batch" class="mini-btn" title="批量应用配方到多个文档">批量</button>
+              <button id="btn-save-recipe" class="mini-btn" title="导出 JSON 配方">导出配方</button>
+              <button id="btn-open-recipe" type="button" class="mini-btn" title="导入 JSON 配方">导入</button>
+              <input id="recipe-upload-input" type="file" accept=".json" hidden />
+            </div>
+          </div>
+          <div id="history-list" class="scroll-list drawer-hist-list"></div>
+        </section>
+      </aside>
+    </main>
+  </div>
+
+  <dialog id="demo-dialog" class="demo-dialog" aria-labelledby="demo-title">
+    <div class="modal-header">
+      <h3 id="demo-title">M51 漩涡星系</h3>
+      <form method="dialog">
+        <button class="quiet-btn" aria-label="关闭示例" title="关闭">×</button>
+      </form>
+    </div>
+    <div class="demo-body">
+      <div class="demo-nav">
+        <div class="stage-tabs" role="group" aria-label="示例处理步骤">
+          <button type="button" class="stage-tab active" data-demo-step="1" aria-pressed="true" autofocus>裁边</button>
+          <button type="button" class="stage-tab" data-demo-step="2" aria-pressed="false">去光害</button>
+          <button type="button" class="stage-tab" data-demo-step="3" aria-pressed="false">拉伸</button>
+        </div>
+        <span id="demo-effect" role="status"></span>
+      </div>
+      <div class="demo-compare">
+        <figure class="demo-frame">
+          <figcaption>处理前 <span id="demo-before-label"></span></figcaption>
+          <img id="demo-before" alt="" />
+        </figure>
+        <figure class="demo-frame demo-frame-result">
+          <figcaption>处理后 <span id="demo-after-label"></span></figcaption>
+          <img id="demo-after" alt="" />
+        </figure>
+      </div>
+      <p class="demo-credit">
+        <a href="https://esahubble.org/images/heic0506a/" target="_blank" rel="noopener noreferrer">NASA, ESA, S. Beckwith (STScI), and The Hubble Heritage Team (STScI/AURA)</a>
+        <span> · 黑边与光害为演示模拟</span>
+      </p>
+      <div class="demo-actions">
+        <button id="btn-demo-edit" type="button" class="btn btn-amber">在工作台编辑</button>
+      </div>
+    </div>
+  </dialog>
+
+  <!-- Stacking -->
+  <div id="stacking-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="stacking-title">
+    <div class="modal-panel modal-wide">
+      <div class="modal-header">
+        <div>
+          <h3 id="stacking-title">校准与叠加 <span class="modal-method">WBPP</span></h3>
+        </div>
+        <button id="btn-close-stacking" class="btn btn-subtle">关闭</button>
+      </div>
+      <div class="modal-body stacking-grid">
+        <div class="stacking-inputs">
+          <h4>输入图像</h4>
+          <div class="field-group">
+            <label for="stack-lights">亮场 <span class="muted">至少 1 帧</span></label>
+            <input id="stack-lights" type="file" multiple accept=".fit,.fits,.fts,.xisf,.tif,.tiff,.png,.jpg,.jpeg,.webp,.arw,.srf,.sr2,.cr2,.cr3,.crw,.nef,.nrw,.raf,.orf,.rw2,.raw,.pef,.dng,.rwl,.3fr,.fff,.iiq,.srw,.erf,.mrw,.dcr,.kdc,.mef,.mos,.x3f,.gpr" />
+          </div>
+          <div class="param-row-2">
+            <div class="field-group">
+              <label for="stack-darks">暗场</label>
+              <input id="stack-darks" type="file" multiple accept=".fit,.fits,.fts,.xisf,.tif,.tiff,.png,.jpg,.jpeg,.webp,.arw,.srf,.sr2,.cr2,.cr3,.crw,.nef,.nrw,.raf,.orf,.rw2,.raw,.pef,.dng,.rwl,.3fr,.fff,.iiq,.srw,.erf,.mrw,.dcr,.kdc,.mef,.mos,.x3f,.gpr" />
+            </div>
+            <div class="field-group">
+              <label for="stack-biases">偏置场</label>
+              <input id="stack-biases" type="file" multiple accept=".fit,.fits,.fts,.xisf,.tif,.tiff,.png,.jpg,.jpeg,.webp,.arw,.srf,.sr2,.cr2,.cr3,.crw,.nef,.nrw,.raf,.orf,.rw2,.raw,.pef,.dng,.rwl,.3fr,.fff,.iiq,.srw,.erf,.mrw,.dcr,.kdc,.mef,.mos,.x3f,.gpr" />
+            </div>
+          </div>
+          <div class="param-row-2">
+            <div class="field-group">
+              <label for="stack-flats">平场</label>
+              <input id="stack-flats" type="file" multiple accept=".fit,.fits,.fts,.xisf,.tif,.tiff,.png,.jpg,.jpeg,.webp,.arw,.srf,.sr2,.cr2,.cr3,.crw,.nef,.nrw,.raf,.orf,.rw2,.raw,.pef,.dng,.rwl,.3fr,.fff,.iiq,.srw,.erf,.mrw,.dcr,.kdc,.mef,.mos,.x3f,.gpr" />
+            </div>
+            <div class="field-group">
+              <label for="stack-flat-darks">平场暗场</label>
+              <input id="stack-flat-darks" type="file" multiple accept=".fit,.fits,.fts,.xisf,.tif,.tiff,.png,.jpg,.jpeg,.webp,.arw,.srf,.sr2,.cr2,.cr3,.crw,.nef,.nrw,.raf,.orf,.rw2,.raw,.pef,.dng,.rwl,.3fr,.fff,.iiq,.srw,.erf,.mrw,.dcr,.kdc,.mef,.mos,.x3f,.gpr" />
+            </div>
+          </div>
+
+          <details class="stack-options">
+            <summary>使用本机目录</summary>
+            <div class="stack-local-row">
+              <input id="stack-local-lights-dir" type="text" placeholder="亮场目录" aria-label="本机亮场目录" />
+              <button id="btn-pick-local-wbpp-dir" type="button" class="mini-btn" title="使用 macOS 文件夹选择器">选择</button>
+              <button id="btn-run-local-wbpp" class="mini-btn">叠加目录</button>
+            </div>
+          </details>
+          <h4>叠加设置</h4>
+          <div class="param-row-2">
+            <div class="param-row">
+              <label for="stack-debayer">解拜耳</label>
+              <select id="stack-debayer">
+                <option value="NONE">无 / 已是彩色</option>
+                <option value="RGGB">RGGB</option>
+                <option value="BGGR">BGGR</option>
+                <option value="GRBG">GRBG</option>
+                <option value="GBRG">GBRG</option>
+              </select>
+            </div>
+            <div class="param-row">
+              <label for="stack-drizzle">Drizzle 倍率</label>
+              <div style="display:flex;gap:4px;">
+                <select id="stack-drizzle">
+                  <option value="1" selected>1x (标准)</option>
+                  <option value="2">2x Drizzle</option>
+                </select>
+                <input id="stack-drop-size" type="number" step="0.1" min="0.4" max="1.0" value="0.7" title="Drop Shrink 水滴系数" aria-label="Drizzle 水滴系数" style="width:70px;" />
+              </div>
+            </div>
+          </div>
+
+          <div class="param-row">
+            <label for="stack-method">叠加算法</label>
+            <select id="stack-method">
+              <option value="winsorized_sigma" selected>Winsorized Sigma Clipping (推荐)</option>
+              <option value="esd">ESD 广义极值偏差剔除 (1.9高精)</option>
+              <option value="linear_fit">LinearFit Clipping 线性拟合剔除</option>
+              <option value="fast">FastIntegration (大批量快速去极值)</option>
+              <option value="sigma_clip">Sigma Clipping</option>
+              <option value="median">Median 中值</option>
+              <option value="average">Average 均值</option>
+            </select>
+          </div>
+          <details class="stack-options">
+            <summary>高级设置</summary>
+            <div class="stack-advanced-fields">
+              <div class="param-row-2">
+                <div>
+                  <label for="stack-sigma-low">Sigma 阈值</label>
+                  <div style="display:flex;gap:4px;">
+                    <input id="stack-sigma-low" type="number" step="0.1" min="1.0" max="6.0" value="2.8" />
+                    <input id="stack-sigma-high" type="number" aria-label="Sigma 上限" step="0.1" min="1.0" max="6.0" value="2.8" />
+                  </div>
+                </div>
+                <div>
+                  <label for="stack-pedestal">Pedestal 防截断</label>
+                  <input id="stack-pedestal" type="number" step="0.001" min="0.0" max="0.1" value="0.0" />
+                </div>
+              </div>
+              <div class="param-row-2">
+                <div>
+                  <label for="stack-max-fwhm">最大 FWHM (0=不限)</label>
+                  <input id="stack-max-fwhm" type="number" step="0.5" min="0" max="20" value="0" />
+                </div>
+                <div>
+                  <label for="stack-max-ecc">最大拉线 Ecc (0=不限)</label>
+                  <input id="stack-max-ecc" type="number" step="0.05" min="0" max="1" value="0" />
+                </div>
+              </div>
+              <div class="checkbox-row">
+                <label><input id="stack-cosmetic" type="checkbox" checked /> 坏点修复</label>
+                <label><input id="stack-align" type="checkbox" checked /> 星点配准</label>
+                <label><input id="stack-tps-distort" type="checkbox" /> TPS 畸变纠偏</label>
+                <label><input id="stack-dark-opt" type="checkbox" /> 暗场热优化</label>
+                <label><input id="stack-local-norm" type="checkbox" /> 局部归一化</label>
+                <label><input id="stack-weights" type="checkbox" checked /> 质量加权</label>
+                <label><input id="stack-cfa-drizzle" type="checkbox" /> CFA Drizzle</label>
+                <label><input id="stack-auto-group" type="checkbox" /> 按滤镜分组</label>
+              </div>
+              <div class="param-row" style="margin-top:4px;">
+                <input id="stack-weight-formula" type="text" placeholder="Subframe 权重公式（可选，如 1/(FWHM*(1+ECC)) ）" style="font-size:11px;" />
+              </div>
+            </div>
+          </details>
+
+          <div class="stacking-actions">
+            <button id="btn-run-stacking" class="btn btn-amber">开始校准并叠加</button>
+            <button id="btn-demo-stacking" class="btn btn-cyan">试用叠加示例</button>
+          </div>
+        </div>
+
+        <div class="stacking-diag">
+          <div class="section-header">
+            <span>逐帧质量与配准</span>
+            <span id="stack-status" class="mono muted">等待执行</span>
+          </div>
+          <div class="scatter-wrap">
+            <canvas id="stack-scatter-canvas" width="520" height="135" aria-label="叠加帧 FWHM 与质心偏移散点图"></canvas>
+          </div>
+          <div class="table-wrap">
+            <table class="diag-table">
+              <thead>
+                <tr>
+                  <th>帧文件</th>
+                  <th>角色</th>
+                  <th>星点</th>
+                  <th>FWHM</th>
+                  <th>拉线</th>
+                  <th>权重</th>
+                  <th>ΔX</th>
+                  <th>ΔY</th>
+                  <th>旋转°</th>
+                  <th>状态</th>
+                </tr>
+              </thead>
+              <tbody id="stack-diag-body">
+                <tr><td colspan="10" class="muted center-cell">暂无逐帧结果</td></tr>
+              </tbody>
+            </table>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Quality & FITS Inspector Modal -->
+  <div id="quality-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="quality-modal-title">
+    <div class="modal-panel modal-narrow" style="width:min(540px,94vw)">
+      <div class="modal-header">
+        <h3 id="quality-modal-title">图像质量与 FITS 元数据</h3>
+        <button id="btn-close-quality" class="btn btn-subtle">关闭</button>
+      </div>
+      <div id="quality-modal-body" class="modal-body"></div>
+    </div>
+  </div>
+
+  <!-- Blink Frame Inspector Modal -->
+  <div id="blink-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="Blink 闪烁挑片">
+    <div class="modal-panel modal-wide">
+      <div class="modal-header">
+        <h3>Blink 闪烁挑片</h3>
+        <button id="btn-close-blink" class="btn btn-subtle">关闭</button>
+      </div>
+      <div class="modal-body blink-grid">
+        <div class="blink-sidebar">
+          <label class="btn btn-cyan" style="justify-content:center;">
+            打开多帧图像
+            <input id="blink-files-input" type="file" multiple accept=".fit,.fits,.fts,.xisf,.tif,.tiff,.png,.jpg,.jpeg,.webp,.arw,.srf,.sr2,.cr2,.cr3,.crw,.nef,.nrw,.raf,.orf,.rw2,.raw,.pef,.dng,.rwl,.3fr,.fff,.iiq,.srw,.erf,.mrw,.dcr,.kdc,.mef,.mos,.x3f,.gpr" hidden />
+          </label>
+          <button id="btn-blink-from-docs" class="btn btn-subtle">从工作区载入</button>
+          <button id="btn-blink-pick-local-dir" class="btn btn-subtle">打开文件夹</button>
+          <div class="action-bar">
+            <button id="btn-blink-prev" class="mini-btn" title="快捷键 ←">◀ 上一帧</button>
+            <button id="btn-blink-play" class="mini-btn">▶ 自动轮播</button>
+            <button id="btn-blink-next" class="mini-btn" title="快捷键 →">下一帧 ▶</button>
+          </div>
+          <div class="param-group">
+            <div class="param-header">
+              <label for="blink-speed">轮播间隔 (ms)</label>
+              <span id="blink-speed-val" class="mono muted">500</span>
+            </div>
+            <input id="blink-speed" type="range" min="150" max="2000" step="50" value="500" />
+          </div>
+          <div id="blink-list" class="scroll-list" style="flex:1;min-height:180px;border:1px solid var(--border-hair);border-radius:4px;background:var(--bg-well);">
+            <div class="empty-hint">暂无图像帧</div>
+          </div>
+          <div style="display:flex;gap:6px;">
+            <button id="btn-blink-export-list" class="btn btn-amber" style="flex:1;">导出清单 (.txt)</button>
+            <button id="btn-blink-export-gif" class="btn btn-cyan" style="flex:1;">导出延时 (.gif)</button>
+          </div>
+        </div>
+        <div class="blink-stage">
+          <div class="blink-meta-bar mono">
+            <span id="blink-frame-name">未选择帧</span>
+            <span id="blink-frame-metrics" class="muted">FWHM: — · 拉线: — · 星点: —</span>
+            <button id="btn-blink-toggle-keep" class="mini-btn active">保留 ✓</button>
+          </div>
+          <div class="blink-preview-box">
+            <img id="blink-preview-img" alt="Blink Preview" class="hidden" />
+            <div id="blink-preview-empty" class="muted">无预览图像</div>
+          </div>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Calibration Benchmark Modal -->
+  <div id="benchmark-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="算法科学基准验证">
+    <div class="modal-panel modal-wide">
+      <div class="modal-header">
+        <h3>算法基准</h3>
+        <button id="btn-close-benchmark" class="btn btn-subtle">关闭</button>
+      </div>
+      <div class="modal-body">
+        <div style="display:flex;align-items:center;justify-content:space-between;gap:12px;">
+          <button id="btn-run-benchmark" class="btn btn-amber">运行基准</button>
+          <span id="benchmark-summary" class="mono muted"></span>
+        </div>
+        <div class="table-wrap" style="border:1px solid var(--border-hair);border-radius:4px;background:var(--bg-well);">
+          <table class="diag-table">
+            <thead>
+              <tr>
+                <th>校验项目</th>
+                <th>状态</th>
+                <th>实测精度</th>
+                <th>科学判定标准</th>
+                <th>耗时</th>
+              </tr>
+            </thead>
+            <tbody id="benchmark-body">
+              <tr><td colspan="5" class="muted center-cell">尚未运行</td></tr>
+            </tbody>
+          </table>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Multi-Panel Mosaic Modal -->
+  <div id="mosaic-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="多面板马赛克拼接">
+    <div class="modal-panel modal-narrow" style="width:min(520px,94vw)">
+      <div class="modal-header">
+        <h3>多面板马赛克拼接</h3>
+        <button id="btn-close-mosaic" class="btn btn-subtle">关闭</button>
+      </div>
+      <div class="modal-body">
+        <div class="field-group">
+          <label for="mosaic-files">选择至少 2 张有重叠的图像</label>
+          <input id="mosaic-files" type="file" multiple accept=".fit,.fits,.fts,.xisf,.tif,.tiff,.png,.jpg,.jpeg,.webp,.arw,.srf,.sr2,.cr2,.cr3,.crw,.nef,.nrw,.raf,.orf,.rw2,.raw,.pef,.dng,.rwl,.3fr,.fff,.iiq,.srw,.erf,.mrw,.dcr,.kdc,.mef,.mos,.x3f,.gpr" />
+        </div>
+        <div class="param-row-2">
+          <div>
+            <label>羽化宽度 (px)</label>
+            <input id="mosaic-feather" type="number" min="8" max="200" step="4" value="48" />
+          </div>
+          <div>
+            <label>接缝融合</label>
+            <select id="mosaic-blend">
+              <option value="feather" selected>距离羽化 (快速)</option>
+              <option value="poisson">Poisson 梯度融合</option>
+            </select>
+          </div>
+        </div>
+        <div class="checkbox-row">
+          <label><input id="mosaic-match" type="checkbox" checked /> 自动匹配重叠区亮度</label>
+        </div>
+        <div id="mosaic-status" class="mono muted"></div>
+        <div class="modal-footer">
+          <button id="btn-demo-mosaic" class="btn btn-cyan">试用示例</button>
+          <button id="btn-run-mosaic" class="btn btn-amber">开始拼接</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Non-Destructive History Step Edit Modal -->
+  <div id="edit-step-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="edit-step-title">
+    <div class="modal-panel modal-narrow" style="width:min(440px,94vw)">
+      <div class="modal-header">
+        <h3 id="edit-step-title">编辑管线步骤参数</h3>
+        <button id="btn-close-edit-step" class="btn btn-subtle">取消</button>
+      </div>
+      <div id="edit-step-body" class="modal-body"></div>
+      <div class="modal-body" style="padding-top:0;">
+        <div class="modal-footer">
+          <button id="btn-apply-edit-step" class="btn btn-amber">保存并重算下游管线</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Export Modal -->
+  <div id="export-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-labelledby="export-title">
+    <div class="modal-panel modal-narrow">
+      <div class="modal-header">
+        <div>
+          <h3 id="export-title">导出图像</h3>
+          <p id="export-image-name" class="muted"></p>
+        </div>
+        <button id="btn-close-export" class="btn btn-subtle">关闭</button>
+      </div>
+      <div class="modal-body">
+        <div class="param-row">
+          <label for="export-fmt">文件格式</label>
+          <select id="export-fmt">
+            <optgroup label="天文数据">
+              <option value="fits">FITS · 32 位浮点</option>
+              <option value="xisf">XISF · 32 位浮点</option>
+            </optgroup>
+            <optgroup label="通用图像">
+              <option value="tiff16" selected>TIFF · 16 位</option>
+              <option value="tiff32">TIFF · 32 位浮点</option>
+              <option value="png">PNG · 8 位</option>
+              <option value="jpeg">JPEG · 8 位</option>
+            </optgroup>
+          </select>
+        </div>
+        <div id="export-icc-row" class="param-row">
+          <label for="export-icc">嵌入 ICC 色彩配置</label>
+          <select id="export-icc">
+            <option value="srgb" selected>sRGB</option>
+            <option value="display_p3">Display P3</option>
+            <option value="adobergb">Adobe RGB 1998</option>
+            <option value="none">不嵌入</option>
+          </select>
+        </div>
+        <div id="export-stf-row" class="checkbox-row hidden">
+          <label><input id="export-apply-stf" type="checkbox" /> 应用当前 STF 拉伸</label>
+        </div>
+        <div class="modal-footer">
+          <button id="btn-confirm-export" class="btn btn-amber">下载图像</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Batch Processing Container Modal -->
+  <div id="batch-modal" class="modal-backdrop hidden" role="dialog" aria-modal="true" aria-label="批量处理">
+    <div class="modal-panel modal-narrow" style="width:min(500px,94vw)">
+      <div class="modal-header">
+        <h3>批量处理</h3>
+        <button id="btn-close-batch" class="btn btn-subtle">关闭</button>
+      </div>
+      <div class="modal-body">
+        <div class="param-row">
+          <label for="batch-source">处理流程</label>
+          <select id="batch-source">
+            <option value="preset:broadband_nebula">内置流程：宽带星云 / 星系标准流程</option>
+            <option value="preset:narrowband_sho">内置流程：窄带哈勃色 (SHO)</option>
+            <option value="preset:galaxy_detail">内置流程：星系高分细节增强</option>
+            <option value="preset:nightscape_milkyway">内置流程：广域银河星野一键精修</option>
+            <option value="current_recipe">当前图像的配方</option>
+          </select>
+        </div>
+        <div class="param-row">
+          <label>目标图像</label>
+          <div id="batch-doc-list" class="scroll-list" style="max-height:170px;border:1px solid var(--border-hair);border-radius:4px;background:var(--bg-well);padding:6px;"></div>
+        </div>
+        <div class="modal-footer">
+          <button id="btn-run-batch" class="btn btn-amber">开始批量应用</button>
+        </div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Async Task Engine SSE Progress & One-Click Cancel HUD (v9.0) -->
+  <div id="job-progress-bar" class="job-hud-bar hidden" role="region" aria-label="后台任务进度">
+    <div class="job-hud-top">
+      <span class="job-spinner"></span>
+      <strong id="job-title-text" class="job-hud-title">正在后台计算</strong>
+      <span id="job-stage-text" class="job-hud-stage muted">准备中...</span>
+      <span id="job-pct-text" class="mono job-hud-pct">0%</span>
+      <span id="job-elapsed-text" class="mono muted job-hud-elapsed">0.0s</span>
+      <button id="btn-job-cancel" type="button" class="mini-btn job-cancel-btn">取消</button>
+    </div>
+    <div class="job-hud-track">
+      <div id="job-progress-fill" class="job-hud-fill" role="progressbar" aria-labelledby="job-title-text" aria-valuemin="0" aria-valuemax="100" aria-valuenow="0" style="width:0%"></div>
+    </div>
+  </div>
+
+  <div id="toast-container" class="toast-container"></div>
+
+  <script type="module" src="/js/app.js?v=canvas-shell-1"></script>
+</body>
+</html>

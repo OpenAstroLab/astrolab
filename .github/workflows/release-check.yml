@@ -1,0 +1,104 @@
+name: AstroLab v11.6 Release Gate (Apple Silicon)
+
+on:
+  push:
+    branches: [main, master]
+    tags: ["v*"]
+  pull_request:
+
+permissions:
+  contents: write
+
+jobs:
+  release-check:
+    runs-on: macos-15
+    steps:
+      - name: Checkout AstroLab
+        uses: actions/checkout@v4
+
+      - name: Set up Python 3.12 (arm64)
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - name: Create .venv & Install Dependencies
+        run: |
+          python -m venv .venv
+          .venv/bin/pip install --upgrade pip
+          .venv/bin/pip install -r requirements.txt
+
+      - name: Set up Node.js & Playwright Chromium
+        uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install Playwright Browser Gate
+        run: |
+          npm init -y
+          npm install -D playwright
+          npx playwright install chromium
+
+      - name: Stage OpenAstroAI v2.1.0 ONNX Weights (SHA-256 Verified)
+        env:
+          ASTROLAB_USER_DATA_DIR: ${{ runner.temp }}/astrolab-user-data
+        run: |
+          echo "ASTROLAB_USER_DATA_DIR=${{ runner.temp }}/astrolab-user-data" >> "$GITHUB_ENV"
+          mkdir -p "$ASTROLAB_USER_DATA_DIR"
+          .venv/bin/python -c '
+          from backend.engine.ai_onnx import download_onnx_model
+          for model_id in (
+              "openastroai_denoise_v1",
+              "openastroai_starsep_v1",
+              "openastroai_starsep_rgb_v2",
+              "openastroai_deconv_v1",
+              "openastroai_deconv_rgb_v2",
+          ):
+              res = download_onnx_model(model_id=model_id, timeout=180.0)
+              print("Staged:", model_id, res["model"]["name"], res["model"]["size_kb"], "KB")
+          '
+
+      - name: Run One-Command Release Check (pytest + 52 Benchmarks + GPU/Memory Redline + Playwright)
+        run: make release-check
+
+      - name: Build Signed Standalone AstroLab.app & Apple Silicon DMG
+        run: make macos-app
+
+      - name: Publish GitHub Release (on version tag)
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          GH_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          set -euo pipefail
+          TAG="${GITHUB_REF_NAME}"
+          DMG_FILE="$(ls dist/AstroLab-*-AppleSilicon.dmg | head -n 1)"
+          if [ -z "${DMG_FILE}" ] || [ ! -f "${DMG_FILE}" ]; then
+            echo "DMG artifact missing in dist/"
+            ls -la dist/ || true
+            exit 1
+          fi
+          SHA_FILE="dist/SHA256SUMS-${TAG}.txt"
+          (cd dist && shasum -a 256 "$(basename "${DMG_FILE}")") > "${SHA_FILE}"
+          cat > /tmp/release_notes.md <<EOF
+          ## AstroLab ${TAG} — OpenAstroAI v2.1.0, Nightscape Reliability & Executable Docs
+
+          ### Highlights
+          - **Full 32-bit Linear Astrophotography & RAW Darkroom**: WBPP 3.0 multi-night calibration & stacking, blind Quad-Hash + TAN-SIP WCS plate solving, SPCC/SPFC calibration, continuous radial \`BXT-Lite\`, 2D FFT periodic banding removal, \`LinearDehaze\`, Nightscape Pack & dual-stack, \`.SER\`/\`.AVI\` planetary lucky imaging, and WebGL2 \`RGBA16F\` GPU preview.
+          - **OpenAstroAI v2.1.0 Integration**: Built-in SHA-256 verified support for Mono & RGB ONNX/CoreML models (\`Denoise\`, \`StarSep\`, \`Deconv\` with 2D PSF field conditioning).
+          - **CI-Verified Release Gates**: All 6 Apple Silicon release gates passing (unit suite, 52 scientific benchmarks, Metal GPU parity & memory redlines, signed app smoke test, and Chromium WebGL2 Playwright verification).
+
+          ### macOS Apple Silicon Installation
+          1. Download \`$(basename "${DMG_FILE}")\` below and verify SHA-256 against \`$(basename "${SHA_FILE}")\`.
+          2. Open the \`.dmg\` and drag \`AstroLab.app\` to \`Applications\`.
+          3. On first launch (ad-hoc local signature): Control-click \`AstroLab.app\` → **Open**, or run:
+             \`\`\`bash
+             xattr -cr /Applications/AstroLab.app && open /Applications/AstroLab.app
+             \`\`\`
+          EOF
+          if gh release view "${TAG}" >/dev/null 2>&1; then
+            gh release upload "${TAG}" "${DMG_FILE}" "${SHA_FILE}" --clobber
+          else
+            gh release create "${TAG}" "${DMG_FILE}" "${SHA_FILE}" \
+              --target "${GITHUB_SHA}" \
+              --title "AstroLab ${TAG} — OpenAstroAI v2.1.0, Nightscape Reliability & Executable Docs" \
+              --notes-file /tmp/release_notes.md
+          fi
