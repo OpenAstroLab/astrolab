@@ -105,7 +105,7 @@ AI_MODEL_PROFILES: dict[str, dict[str, Any]] = {
         "two_stage_residual": True,
     },
     "openastroai_denoise": {
-        "label": "OpenAstroAI Denoise v3.0 (测光保真 + CMOS 条纹/斑驳抑制)",
+        "label": "OpenAstroAI Denoise v2.1 (测光保真降噪)",
         "task": "denoise",
         "tile_size": 512,
         "overlap": 32,
@@ -114,8 +114,8 @@ AI_MODEL_PROFILES: dict[str, dict[str, Any]] = {
         "auto_linear_norm": True,
         "rgb_mode": "linked",
         "cond_input_name": "cond",
-        "default_cond": [1.0, 0.65, 0.0],
-        "cond_labels": ["降噪强度", "细节保留", "条纹/斑驳抑制"],
+        "default_cond": [1.0, 0.65],
+        "cond_labels": ["降噪强度", "细节保留"],
         "prefer_coreml_ep": False,
         "default_filename": "AstroDenoiseNAFNet_fp32.onnx",
         "coreml_filename": "AstroDenoiseNAFNet_fp16.mlpackage",
@@ -1125,6 +1125,7 @@ def _prepare_ai_inputs(
         "ps_params": ps_params,
         "norm_params": norm_params,
         "domain_info": domain_info,
+        "orig_cond_vec": [float(v) for v in cond_vec] if cond_vec is not None else None,
         "eff_cond_vec": eff_cond_vec,
         "min_dyn_snr": min_dyn_snr,
         "deconv_damped": deconv_damped,
@@ -1198,6 +1199,53 @@ def _resolve_psf_map(work: np.ndarray, psf_map: np.ndarray | None) -> tuple[np.n
             return p_arr, {"external": True}
         raise ValueError(f"Invalid psf_map shape {p_arr.shape} for image shape {work.shape}")
     return estimate_psf_field_hwc(work)
+
+
+def _guard_rgb_deconv_cogate(
+    orig_cond_vec: Sequence[float] | None,
+    eff_cond_vec: Sequence[float] | None,
+    *,
+    expected_c: int,
+    eff_task_low: str,
+    deconv_damped: bool,
+) -> tuple[list[float] | None, bool]:
+    """Prevent stretched/low-SNR damping from inadvertently opening CorrectOnlyAdapter on 3-ch RGB Deconv."""
+    if expected_c != 3 or eff_task_low != "deconv" or not deconv_damped or eff_cond_vec is None or len(eff_cond_vec) < 3:
+        return (list(eff_cond_vec) if eff_cond_vec is not None else None), False
+    base_c = list(orig_cond_vec) if (orig_cond_vec is not None and len(orig_cond_vec) >= 3) else [1.0, 0.85, 0.65]
+    c_eff, s_star, s_non = float(eff_cond_vec[0]), float(eff_cond_vec[1]), float(eff_cond_vec[2])
+    if max(float(base_c[1]), float(base_c[2])) >= 0.5 and max(s_star, s_non) < 0.5:
+        max_damped = max(s_star, s_non)
+        if max_damped > 1e-6:
+            scale_up = 0.5 / max_damped
+            s_star = min(1.0, s_star * scale_up)
+            s_non = min(1.0, s_non * scale_up)
+            c_eff *= max(0.25, 1.0 / scale_up)
+        else:
+            s_star = 0.5 if float(base_c[1]) >= float(base_c[2]) else 0.0
+            s_non = 0.5 if float(base_c[2]) > float(base_c[1]) else 0.0
+            c_eff *= 0.25
+        return [c_eff, s_star, s_non], True
+    return list(eff_cond_vec), False
+
+
+def _append_v30_runtime_advisories(
+    meta: dict[str, Any],
+    *,
+    expected_c: int,
+    eff_task_low: str,
+    psf_info: dict[str, Any] | None,
+    cond_vec: Sequence[float] | None,
+    co_gate_guarded: bool = False,
+) -> None:
+    if co_gate_guarded:
+        meta["co_gate_guarded"] = True
+    if eff_task_low == "denoise" and cond_vec is not None and len(cond_vec) >= 3 and float(cond_vec[2]) > 0.0:
+        meta["structured_denoise_non_photometric"] = True
+        meta.setdefault("warnings", []).append(
+            "已开启 CMOS 条纹/斑驳抑制（美学模式、非测光保真，高档位会衰减星点流量）；科学测光请将该滑块保持为 0。"
+        )
+    _append_extreme_coma_advisory(meta, expected_c=expected_c, eff_task_low=eff_task_low, psf_info=psf_info)
 
 
 def _append_extreme_coma_advisory(
@@ -1283,6 +1331,13 @@ def run_coreml_tiled(
     in_shape = inp_meta["shape"]
     expected_c = int(in_shape[1]) if len(in_shape) == 4 and in_shape[1] in (1, 3) else (3 if infer_input.ndim == 3 else 1)
     eff_ts = int(in_shape[2]) if len(in_shape) == 4 and in_shape[2] >= 32 else int(tile_size)
+    eff_cond_vec, co_gate_guarded = _guard_rgb_deconv_cogate(
+        prep["orig_cond_vec"],
+        eff_cond_vec,
+        expected_c=expected_c,
+        eff_task_low=eff_task_low,
+        deconv_damped=bool(prep["deconv_damped"]),
+    )
 
     eff_gm = max(0, min(int(guard_margin), eff_ts // 6))
     max_ov = (eff_ts // 2 - 1) if eff_gm > 0 else (eff_ts // 3)
@@ -1294,6 +1349,13 @@ def run_coreml_tiled(
     psf_info: dict[str, Any] | None = None
     if psf_meta is not None:
         psf_hwc, psf_info = _resolve_psf_map(work, psf_map)
+    eff_cond_vec, co_gate_guarded = _guard_rgb_deconv_cogate(
+        prep["orig_cond_vec"],
+        eff_cond_vec,
+        expected_c=expected_c,
+        eff_task_low=eff_task_low,
+        deconv_damped=bool(prep["deconv_damped"]),
+    )
 
     cond_arr = _build_cond_batch_from_shape(cond_meta["shape"], eff_cond_vec, 1) if cond_meta is not None else None
 
@@ -1388,7 +1450,14 @@ def run_coreml_tiled(
         meta["psf_field"] = psf_info
     if prep["ps_params"] is not None:
         meta["pre_stretch_midtones"] = prep["ps_params"]["midtones"]
-    _append_extreme_coma_advisory(meta, expected_c=expected_c, eff_task_low=eff_task_low, psf_info=psf_info)
+    _append_v30_runtime_advisories(
+        meta,
+        expected_c=expected_c,
+        eff_task_low=eff_task_low,
+        psf_info=psf_info,
+        cond_vec=meta.get("cond_vec"),
+        co_gate_guarded=co_gate_guarded,
+    )
     return blended, meta
 
 
@@ -1475,6 +1544,13 @@ def run_onnx_tiled(
     psf_info: dict[str, Any] | None = None
     if psf_meta is not None:
         psf_hwc, psf_info = _resolve_psf_map(work, psf_map)
+    eff_cond_vec, co_gate_guarded = _guard_rgb_deconv_cogate(
+        prep["orig_cond_vec"],
+        eff_cond_vec,
+        expected_c=expected_c,
+        eff_task_low=eff_task_low,
+        deconv_damped=bool(prep["deconv_damped"]),
+    )
 
     def _format_psf_batch(psf_tile: np.ndarray, batch_size: int) -> np.ndarray:
         if layout == "NCHW":
@@ -1587,7 +1663,14 @@ def run_onnx_tiled(
         meta["psf_field"] = psf_info
     if prep["ps_params"] is not None:
         meta["pre_stretch_midtones"] = prep["ps_params"]["midtones"]
-    _append_extreme_coma_advisory(meta, expected_c=expected_c, eff_task_low=eff_task_low, psf_info=psf_info)
+    _append_v30_runtime_advisories(
+        meta,
+        expected_c=expected_c,
+        eff_task_low=eff_task_low,
+        psf_info=psf_info,
+        cond_vec=meta.get("cond_vec"),
+        co_gate_guarded=co_gate_guarded,
+    )
     return blended, meta
 
 
@@ -1867,13 +1950,13 @@ OPEN_SOURCE_MODEL_HUB: list[dict[str, str]] = [
     },
     {
         "id": "openastroai_denoise_v1",
-        "name": "OpenAstroAI Denoise v3.0 (.onnx)",
+        "name": "OpenAstroAI Denoise v2.1 (.onnx)",
         "profile": "openastroai_denoise",
         "task": "denoise",
         "filename": "AstroDenoiseNAFNet_fp32.onnx",
-        "url": "https://github.com/OpenAstroLab/OpenAstroAI/releases/download/v3.0.0/AstroDenoiseNAFNet_fp32.onnx",
-        "sha256": "6d1a1430f9ba3c30d381810d455c8495003dd1e8d3c3607e8955f182db573922",
-        "description": "OpenAstroAI v3.0 测光保真降噪 + 独立 CMOS 条纹/低频斑驳抑制适配器（s=0 逐位保持科学线性，s=1 低频斑驳压降 23%）",
+        "url": "https://github.com/OpenAstroLab/OpenAstroAI/releases/download/v2.1.0/AstroDenoiseNAFNet_fp32.onnx",
+        "sha256": "4c524aaefd34877a44aea2a7c7419b295b29a23776f2b2c0e001959e7c693d5a",
+        "description": "OpenAstroAI v2.1 Asinh 域测光保真降噪网络（默认 linked RGB 归一化 + detail=0.65，Apple Silicon 42MP 约 8 秒、含 FP16 安全变换）",
     },
     {
         "id": "openastroai_starsep_v1",
@@ -1913,7 +1996,7 @@ OPEN_SOURCE_MODEL_HUB: list[dict[str, str]] = [
         "filename": "AstroDeconvRGB_fp32.onnx",
         "url": "https://github.com/OpenAstroLab/OpenAstroAI/releases/download/v3.0.0/AstroDeconvRGB_fp32.onnx",
         "sha256": "8947830d118cee4b39d91cd59a6715a34ec288f52bd29a5779550d0186fd4e87",
-        "description": "OpenAstroAI v3.0 原生 3 通道空变 PSF + Correct-Only 彗差适配器（Correct-Only 边缘彗差暴降 45%，常规锐化零回退）",
+        "description": "OpenAstroAI v3.0 原生 3 通道空变 PSF + Correct-Only 彗差适配器（纯 Correct-Only 边缘彗差降约 47%，常规锐化保持 v2.1 表现）",
     },
 ]
 

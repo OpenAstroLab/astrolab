@@ -46,7 +46,7 @@ def test_openastroai_profiles_and_hub_registered() -> None:
         "openastroai_deconv_rgb",
     ):
         assert key in AI_MODEL_PROFILES
-    assert AI_MODEL_PROFILES["openastroai_denoise"]["default_cond"] == [1.0, 0.65, 0.0]
+    assert AI_MODEL_PROFILES["openastroai_denoise"]["default_cond"] == [1.0, 0.65]
     assert AI_MODEL_PROFILES["openastroai_denoise"]["rgb_mode"] == "linked"
     assert AI_MODEL_PROFILES["openastroai_starsep"]["rgb_mode"] == "independent"
     assert AI_MODEL_PROFILES["openastroai_starsep_rgb"]["rgb_mode"] == "linked"
@@ -248,6 +248,32 @@ def test_openastroai_real_onnx_mono_and_rgb_inference_and_api() -> None:
     )
     assert not meta_lin_ovr.get("deconv_damped")
     assert np.allclose(meta_lin_ovr["cond_vec"], [1.0, 0.8, 0.6], atol=1e-5)
+
+    # 3d. v3.0.1 guardrail: RGB Deconv stretched damping keeps max(s_star, s_non) >= 0.5 (co_gate == 0),
+    # and custom 3-cond Denoise advisory helper flags structured_denoise > 0 as non-photometric.
+    _, meta_str_rgb = run_ai_task(
+        stretched_plate,
+        profile="openastroai_deconv_rgb",
+        tile_size=128,
+        overlap=64,
+        guard_margin=16,
+        cond_vec=[1.0, 0.85, 0.65],
+        prefer_coreml=False,
+    )
+    assert meta_str_rgb.get("deconv_damped") is True
+    assert meta_str_rgb.get("co_gate_guarded") is True
+    assert max(meta_str_rgb["cond_vec"][1], meta_str_rgb["cond_vec"][2]) >= 0.5 - 1e-6
+
+    dummy_meta: dict = {}
+    ai_mod._append_v30_runtime_advisories(
+        dummy_meta,
+        expected_c=1,
+        eff_task_low="denoise",
+        psf_info=None,
+        cond_vec=[1.0, 0.65, 0.5],
+    )
+    assert dummy_meta.get("structured_denoise_non_photometric") is True
+    assert any("非测光保真" in w for w in dummy_meta.get("warnings", []))
 
     out_str_sep, _ = run_ai_task(stretched_plate, profile="openastroai_starsep", tile_size=128, overlap=32, prefer_coreml=False)
     assert float(out_str_sep.min()) >= max(0.0, float(stretched_plate.min()) - 0.06)
