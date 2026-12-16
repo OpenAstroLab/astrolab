@@ -46,7 +46,7 @@ def test_openastroai_profiles_and_hub_registered() -> None:
         "openastroai_deconv_rgb",
     ):
         assert key in AI_MODEL_PROFILES
-    assert AI_MODEL_PROFILES["openastroai_denoise"]["default_cond"] == [1.0, 0.65]
+    assert AI_MODEL_PROFILES["openastroai_denoise"]["default_cond"] == [1.0, 0.65, 0.0]
     assert AI_MODEL_PROFILES["openastroai_denoise"]["rgb_mode"] == "linked"
     assert AI_MODEL_PROFILES["openastroai_starsep"]["rgb_mode"] == "independent"
     assert AI_MODEL_PROFILES["openastroai_starsep_rgb"]["rgb_mode"] == "linked"
@@ -63,7 +63,7 @@ def test_openastroai_profiles_and_hub_registered() -> None:
     ):
         assert hid in hub_ids
         entry = hub_ids[hid]
-        assert entry["url"].startswith("https://github.com/OpenAstroLab/OpenAstroAI/releases/download/v2.1.0/")
+        assert entry["url"].startswith("https://github.com/OpenAstroLab/OpenAstroAI/releases/download/")
         assert len(entry["sha256"]) == 64
 
 

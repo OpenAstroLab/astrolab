@@ -105,7 +105,7 @@ AI_MODEL_PROFILES: dict[str, dict[str, Any]] = {
         "two_stage_residual": True,
     },
     "openastroai_denoise": {
-        "label": "OpenAstroAI Denoise v2.1 (测光保真降噪)",
+        "label": "OpenAstroAI Denoise v3.0 (测光保真 + CMOS 条纹/斑驳抑制)",
         "task": "denoise",
         "tile_size": 512,
         "overlap": 32,
@@ -114,8 +114,8 @@ AI_MODEL_PROFILES: dict[str, dict[str, Any]] = {
         "auto_linear_norm": True,
         "rgb_mode": "linked",
         "cond_input_name": "cond",
-        "default_cond": [1.0, 0.65],
-        "cond_labels": ["降噪强度", "细节保留"],
+        "default_cond": [1.0, 0.65, 0.0],
+        "cond_labels": ["降噪强度", "细节保留", "条纹/斑驳抑制"],
         "prefer_coreml_ep": False,
         "default_filename": "AstroDenoiseNAFNet_fp32.onnx",
         "coreml_filename": "AstroDenoiseNAFNet_fp16.mlpackage",
@@ -124,7 +124,7 @@ AI_MODEL_PROFILES: dict[str, dict[str, Any]] = {
         "coreml_guard_margin": 0,
     },
     "openastroai_starsep": {
-        "label": "OpenAstroAI StarSep Mono v2.1 (窄带/单通道严格可逆去星)",
+        "label": "OpenAstroAI StarSep Mono v3.0 (窄带/单通道 512 多尺度去星)",
         "task": "starless",
         "tile_size": 512,
         "overlap": 96,
@@ -176,7 +176,7 @@ AI_MODEL_PROFILES: dict[str, dict[str, Any]] = {
         "coreml_guard_margin": 48,
     },
     "openastroai_deconv_rgb": {
-        "label": "OpenAstroAI Deconv RGB+PSF v2.1 (推荐·彩色空变PSF反卷积)",
+        "label": "OpenAstroAI Deconv RGB+PSF v3.0 (推荐·彩色空变PSF + 强彗差校正)",
         "task": "deconv",
         "tile_size": 640,
         "overlap": 256,
@@ -1035,6 +1035,11 @@ def _build_cond_batch_from_shape(c_shape: Sequence[Any], cond_vec: Sequence[floa
     inferred_dim = int(c_shape[1]) if (len(c_shape) >= 2 and isinstance(c_shape[1], int)) else None
     if cond_vec is not None:
         vals = [float(v) for v in cond_vec]
+        if inferred_dim is not None and inferred_dim > 0:
+            if len(vals) < inferred_dim:
+                vals.extend([0.0] * (inferred_dim - len(vals)))
+            elif len(vals) > inferred_dim:
+                vals = vals[:inferred_dim]
     elif inferred_dim == 2:
         vals = [1.0, 0.65]
     elif inferred_dim == 3:
@@ -1862,23 +1867,23 @@ OPEN_SOURCE_MODEL_HUB: list[dict[str, str]] = [
     },
     {
         "id": "openastroai_denoise_v1",
-        "name": "OpenAstroAI Denoise v2.1 (.onnx)",
+        "name": "OpenAstroAI Denoise v3.0 (.onnx)",
         "profile": "openastroai_denoise",
         "task": "denoise",
         "filename": "AstroDenoiseNAFNet_fp32.onnx",
-        "url": "https://github.com/OpenAstroLab/OpenAstroAI/releases/download/v2.1.0/AstroDenoiseNAFNet_fp32.onnx",
-        "sha256": "4c524aaefd34877a44aea2a7c7419b295b29a23776f2b2c0e001959e7c693d5a",
-        "description": "OpenAstroAI v2.1 Asinh 域测光保真降噪网络（默认 linked RGB 归一化 + detail=0.65，含 FP16 安全变换）",
+        "url": "https://github.com/OpenAstroLab/OpenAstroAI/releases/download/v3.0.0/AstroDenoiseNAFNet_fp32.onnx",
+        "sha256": "6d1a1430f9ba3c30d381810d455c8495003dd1e8d3c3607e8955f182db573922",
+        "description": "OpenAstroAI v3.0 测光保真降噪 + 独立 CMOS 条纹/低频斑驳抑制适配器（s=0 逐位保持科学线性，s=1 低频斑驳压降 23%）",
     },
     {
         "id": "openastroai_starsep_v1",
-        "name": "OpenAstroAI StarSep Mono v2.1 (.onnx)",
+        "name": "OpenAstroAI StarSep Mono v3.0 (.onnx)",
         "profile": "openastroai_starsep",
         "task": "starless",
         "filename": "AstroStarSepNet_fp32.onnx",
-        "url": "https://github.com/OpenAstroLab/OpenAstroAI/releases/download/v2.1.0/AstroStarSepNet_fp32.onnx",
-        "sha256": "0672ec0e5d8c98024ce3bd44b8f4914c2b19b8415c824e72788698801fbdbf90",
-        "description": "OpenAstroAI v2.1 单通道/窄带 SHO 严格可逆去星与无黑洞连续谱填补网络",
+        "url": "https://github.com/OpenAstroLab/OpenAstroAI/releases/download/v3.0.0/AstroStarSepNet_fp32.onnx",
+        "sha256": "549fc1359578b8084fbbf3702b8a7f80b5012fade3102274563846967f169ef6",
+        "description": "OpenAstroAI v3.0 512 多尺度上下文去星网络（过饱和星核残余 6.6% 干净 3×、长星芒 -16%、实拍 M13 召回大幅提升）",
     },
     {
         "id": "openastroai_starsep_rgb_v2",
@@ -1902,13 +1907,13 @@ OPEN_SOURCE_MODEL_HUB: list[dict[str, str]] = [
     },
     {
         "id": "openastroai_deconv_rgb_v2",
-        "name": "OpenAstroAI Deconv RGB+PSF v2.1 (.onnx)",
+        "name": "OpenAstroAI Deconv RGB+PSF v3.0 (.onnx)",
         "profile": "openastroai_deconv_rgb",
         "task": "deconv",
         "filename": "AstroDeconvRGB_fp32.onnx",
-        "url": "https://github.com/OpenAstroLab/OpenAstroAI/releases/download/v2.1.0/AstroDeconvRGB_fp32.onnx",
-        "sha256": "7beb924dc9e84a6fb84960bc8e821c6878089249c88616a46fe3935b735769d7",
-        "description": "OpenAstroAI v2.1 原生 3 通道空变 PSF 先验反卷积网络（M51 色差 0.028 mag、质心漂移 0.012 px，宽带 RGB 推荐）",
+        "url": "https://github.com/OpenAstroLab/OpenAstroAI/releases/download/v3.0.0/AstroDeconvRGB_fp32.onnx",
+        "sha256": "8947830d118cee4b39d91cd59a6715a34ec288f52bd29a5779550d0186fd4e87",
+        "description": "OpenAstroAI v3.0 原生 3 通道空变 PSF + Correct-Only 彗差适配器（Correct-Only 边缘彗差暴降 45%，常规锐化零回退）",
     },
 ]
 
