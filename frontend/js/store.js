@@ -113,6 +113,13 @@ export const store = {
     } else {
       this.documents.push(docSummary);
     }
+    if (docSummary && docSummary.id && docSummary.revision != null) {
+      for (const other of this.documents) {
+        if (other && other.mask_doc_id === docSummary.id) {
+          other.mask_doc_revision = docSummary.revision;
+        }
+      }
+    }
   },
 };
 

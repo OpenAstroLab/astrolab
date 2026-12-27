@@ -56,7 +56,7 @@ def run_nightscape_composite(req: NightscapeCompositeRequest) -> dict[str, Any]
 def run_dynamic_palette_mix(req: DynamicPaletteRequest) -> dict[str, Any]
 ```
 
-[Source](../../../../../backend/api/v95_routes.py#L295-L329)
+[Source](../../../../../backend/api/v95_routes.py#L295-L340)
 
 ## `list_offline_gaia_packs`
 
@@ -64,7 +64,7 @@ def run_dynamic_palette_mix(req: DynamicPaletteRequest) -> dict[str, Any]
 def list_offline_gaia_packs() -> dict[str, Any]
 ```
 
-[Source](../../../../../backend/api/v95_routes.py#L333-L335)
+[Source](../../../../../backend/api/v95_routes.py#L344-L346)
 
 ## `install_offline_gaia_pack`
 
@@ -72,7 +72,7 @@ def list_offline_gaia_packs() -> dict[str, Any]
 def install_offline_gaia_pack(req: GaiaPackInstallRequest) -> dict[str, Any]
 ```
 
-[Source](../../../../../backend/api/v95_routes.py#L339-L345)
+[Source](../../../../../backend/api/v95_routes.py#L350-L356)
 
 ## `run_v95_benchmarks_endpoint`
 
@@ -80,4 +80,4 @@ def install_offline_gaia_pack(req: GaiaPackInstallRequest) -> dict[str, Any]
 def run_v95_benchmarks_endpoint() -> dict[str, Any]
 ```
 
-[Source](../../../../../backend/api/v95_routes.py#L349-L352)
+[Source](../../../../../backend/api/v95_routes.py#L360-L363)

@@ -2,13 +2,13 @@
 
 > [Official Website](https://openastrolab.github.io/astrolab/) · [实战教程 Tutorials (中文)](https://github.com/OpenAstroLab/astrolab/blob/main/docs/tutorials/README.md) · [CLI 示例 Examples (中文)](https://github.com/OpenAstroLab/astrolab/blob/main/docs/examples/README.md) · [Function Wiki](https://github.com/OpenAstroLab/astrolab/blob/main/docs/reference/README.md) · [GitHub Wiki](https://github.com/OpenAstroLab/astrolab/wiki) · [`llms.txt`](https://openastrolab.github.io/astrolab/llms.txt) · [`llms-full.txt`](https://openastrolab.github.io/astrolab/llms-full.txt)
 
-AstroLab (`v11.6.0`, MIT License) is a macOS Apple Silicon (`.dmg`, CI-verified) and Linux/Windows (Python source Web + CLI) 32-bit floating-point linear astrophotography studio and camera RAW darkroom. It integrates WBPP 3.0 multi-night calibration & disk-streaming stacking, SPCC/SPFC spectrophotometric calibration, blind Quad-Hash TAN-SIP astrometry, local ONNX/CoreML OpenAstroAI `v2.1.0` inference (Mono + RGB), `BXT-Lite` empirical PSF deconvolution, `LinearDehaze` physical dehazing, `.SER` planetary lucky imaging, sky-ground nightscape dual-stacking, and differential aperture photometry. The CLI (`./astrolab` / `python -m backend.cli`, 35 commands) shares the same 60-operation registry (`backend/registry.py`) as the GPU-accelerated WebGL2 `RGBA16F` UI.
+AstroLab (`v11.6.0`, MIT License) is a macOS Apple Silicon (`.dmg`, CI-verified) and Linux/Windows (Python source Web + CLI) 32-bit floating-point linear astrophotography studio and camera RAW darkroom. It integrates WBPP 3.0 multi-night calibration & disk-streaming stacking, SPCC/SPFC spectrophotometric calibration, blind Quad-Hash TAN-SIP astrometry, local ONNX/CoreML OpenAstroAI (`v3.0.0` StarSep Mono & Deconv RGB + `v2.1.0` photometric Denoise, StarSep RGB & Deconv Mono), anonymous A/B blind-test workbench, `BXT-Lite` empirical PSF deconvolution, `LinearDehaze` physical dehazing, `.SER` planetary lucky imaging, sky-ground nightscape dual-stacking, and differential aperture photometry. The CLI (`./astrolab` / `python -m backend.cli`, 35 commands) shares the same 60-operation registry (`backend/registry.py`) as the GPU-accelerated WebGL2 `RGBA16F` UI.
 
 ## Core Modules & Tutorials (Chinese)
 
 | Workflow | Core Capabilities | Guide (Chinese) |
 | :--- | :--- | :--- |
-| **Deep-Sky & OpenAstroAI v2.1.0** | WBPP 3.0 (`winsorized_sigma` / `esd` / `CFA Drizzle`), `GC`/`MGC`, `SPFC`, local ONNX Mono/RGB `Denoise`, `StarSep`, `Deconv` (`psf_map`), `MAS`/`GHS`, matched `star-recombine` (`additive`/`screen`) | [深空 WBPP + OpenAstroAI 教程](tutorials/deep-sky-wbpp-openastroai.md) |
+| **Deep-Sky & OpenAstroAI (v3.0/v2.1)** | WBPP 3.0 (`winsorized_sigma` / `esd` / `CFA Drizzle`), `GC`/`MGC`, `SPFC`, local ONNX Mono/RGB `Denoise` (`v2.1.0`), `StarSep` (`v3.0.0`/`v2.1.0`), `Deconv` (`v3.0.0`/`v2.1.0`, `psf_map`), `MAS`/`GHS`, matched `star-recombine` (`additive`/`screen`) | [深空 WBPP + OpenAstroAI 教程](tutorials/deep-sky-wbpp-openastroai.md) |
 | **Widefield Milky Way & Nightscape** | `Nightscape Pack` (`widefield_defringe`, `round_edge_stars`, `thin_faint_stars`, `orton_dream_glow`), `nightscape composite`, tripod `dual-stack` with auto cloudy-reference fallback | [广角银河与星野双栈教程](tutorials/nightscape-milkyway.md) |
 | **Planetary & Lunar Lucky Imaging** | `.ser`/`.avi`/`.mp4`/sequence sharpness sorting, AP multipoint alignment, linear wavelet sharpening | [行星与月面幸运成像教程](tutorials/planetary-lucky-imaging.md) |
 | **Camera RAW Darkroom & Dehaze** | 26 camera RAW formats (incl. 6×6 X-Trans), EXIF inspector, low-halo 32-bit `LinearDehaze`, 16/32-bit TIFF & ICC export | [相机 RAW 暗房与 LinearDehaze 教程](tutorials/raw-linear-dehaze.md) |
@@ -18,7 +18,7 @@ AstroLab (`v11.6.0`, MIT License) is a macOS Apple Silicon (`.dmg`, CI-verified)
 - [实战教程中心 (4 篇端到端教程，中文)](tutorials/README.md)
 - [Basic CLI & feature examples (35 commands, 中文)](examples/README.md)
 - [60 Registered processing operations](examples/Registered-Processes.md)
-- [Source Function Wiki (83 first-party source files)](reference/README.md)
+- [Source Function Wiki (87 first-party source files)](reference/README.md)
 - [中文首页 (GitHub)](https://github.com/OpenAstroLab/astrolab/blob/main/README.md) · [English README (GitHub)](https://github.com/OpenAstroLab/astrolab/blob/main/README_EN.md) · [ROADMAP (GitHub)](https://github.com/OpenAstroLab/astrolab/blob/main/ROADMAP.md)
 - [macOS Apple Silicon `.dmg` Releases](https://github.com/OpenAstroLab/astrolab/releases)
 
@@ -32,9 +32,9 @@ AstroLab (`v11.6.0`, MIT License) is a macOS Apple Silicon (`.dmg`, CI-verified)
 
 在工作台导出 JSON 配方，然后使用 `./astrolab process` 对单张或整目录图像运行。`ai-run`、`star-separate`、`star-recombine`、`nightscape`、`lucky`、`process`、`run`、`auto` 与 `convert` 均默认先规范化输出扩展名再通过 `_check_output_paths` 检查冲突并拒绝覆盖；如确认需要覆盖，显式传入 `--overwrite`。
 
-### 如何下载并更新 OpenAstroAI `v2.1.0` 本地模型，出现 `[旧版本/需更新]` 怎么办？
+### 如何下载并更新 OpenAstroAI（`v3.0.0` + `v2.1.0` 精选矩阵）本地模型，出现 `[旧版本/需更新]` 怎么办？
 
-运行 `./astrolab ai-models download --all-openastroai`（或在工作台 AI 面板点击一键下载）即可按需拉取经过 SHA-256 校验的 5 个 Denoise / StarSep (Mono+RGB) / Deconv (Mono+RGB) 权重。若内置 manifest 更新后本地文件 SHA-256 不一致，界面会标注 `[旧版本/需更新]`，推理结果也会输出 `weight_outdated` 告警，重新下载即可刷新。
+运行 `./astrolab ai-models download --all-openastroai`（或在工作台 AI 面板点击一键下载）即可按需拉取经过 SHA-256 校验的 5 个绑定权重（`StarSep Mono` 与 `Deconv RGB+PSF` 为 `v3.0.0`，`Denoise`、`StarSep RGB` 与 `Deconv Mono+PSF` 保留 `v2.1.0`）。若内置 manifest 更新后本地文件 SHA-256 不一致，界面会标注 `[旧版本/需更新]`，推理结果也会输出 `weight_outdated` 告警，重新下载即可刷新。
 
 ### 为什么推荐在线性阶段运行 OpenAstroAI，遇到警告怎么办？
 

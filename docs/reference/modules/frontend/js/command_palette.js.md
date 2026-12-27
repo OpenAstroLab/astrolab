@@ -48,7 +48,7 @@ function render()
 function open()
 ```
 
-[Source](../../../../../frontend/js/command_palette.js#L91-L101) · [Call site in test_all.py](../../../../../backend/tests/test_all.py#L149) · [Call site in test_delivery_regressions.py](../../../../../backend/tests/test_delivery_regressions.py#L168) · [Call site in test_doc_tutorials_ci.py](../../../../../backend/tests/test_doc_tutorials_ci.py#L169)
+[Source](../../../../../frontend/js/command_palette.js#L91-L101) · [Call site in test_ai_blindtest.py](../../../../../backend/tests/test_ai_blindtest.py#L341) · [Call site in test_all.py](../../../../../backend/tests/test_all.py#L149) · [Call site in test_delivery_regressions.py](../../../../../backend/tests/test_delivery_regressions.py#L168)
 
 ## `initCommandPalette.close`
 

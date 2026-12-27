@@ -3,7 +3,7 @@
 ```yaml
 version: v11.6.0
 documented_branch: main
-openastroai_version: 2.1.0
+openastroai_matrix: "v3.0.0 (StarSep Mono, Deconv RGB) + v2.1.0 (Denoise, StarSep RGB, Deconv Mono)"
 cli_commands: 35
 registered_processes: 60
 verified_platform: macOS Apple Silicon (macos-15 CI runner)
@@ -36,24 +36,24 @@ AstroLab is a **32-bit floating-point linear** astrophotography processing suite
 | **License & Distribution** | MIT Open Source (Free); `.dmg` on Apple Silicon + Python source | Commercial proprietary license; desktop GUI | GPLv3 Open Source (Free); desktop GUI + CLI |
 | **Precision Model** | 32-bit float linear + WebGL2 `RGBA16F` display preview | 32/64-bit float linear | 16/32-bit float linear |
 | **Calibration & Stacking** | WBPP 3.0 disk-streaming, `NSG`, `winsorized_sigma` / `esd` / `linear_fit`, `CFA Drizzle`, `WBPPFSCL` | Full WBPP & calibration/integration ecosystem | Built-in calibration/registration + automation scripts |
-| **Local AI Host** | Native ONNX host for OpenAstroAI `v2.1.0` (Mono+RGB Denoise, StarSep, Deconv) + third-party profiles (`StarNet v2` / `GraXpert` / `CosmicClarity`) | Commercial & community third-party modules | Built-in StarNet CLI & third-party Python script hooks |
+| **Local AI Host** | Native ONNX/CoreML host for OpenAstroAI (`v3.0.0` StarSep Mono & Deconv RGB + `v2.1.0` Denoise/StarSep RGB/Deconv Mono) + anonymous A/B blind-test workbench + third-party profiles (`StarNet v2` / `GraXpert` / `CosmicClarity`) | Commercial & community third-party modules | Built-in StarNet CLI & third-party Python script hooks |
 | **Nightscape & Planetary** | Built-in `Nightscape Pack` (`widefield_defringe`, `round_edge_stars`, `thin_faint_stars`, `orton_dream_glow`), `dual-stack` / `composite`, `.SER`/`.AVI` AP lucky imaging | Focused primarily on deep-sky imaging workflows | Primarily deep-sky workflows; planetary often paired with specialized stackers |
 | **Camera RAW Darkroom** | 26 RAW formats with 3 decode modes (`Astronomy Linear`, `Camera Color Linear`, `Raw CFA`) & linear `LinearDehaze` | RAW ingest via LibRaw | RAW ingest & FITS sequence conversion via LibRaw |
 | **CLI & Automation** | Unified 35-command CLI + JSON recipes sharing the 60-op UI registry | PJSR JavaScript scripting & process containers | Dedicated `siril-cli` commands & `.ssf` scripts |
 
 ---
 
-## 3. OpenAstroAI `v2.1.0` Local Model Profiles & Guardrails
+## 3. OpenAstroAI (`v3.0.0` + `v2.1.0`) Local Model Profiles & Guardrails
 
 Weights are downloaded on demand and verified against embedded SHA-256 digests (`./astrolab ai-models download --all-openastroai`):
 
-| Model ID | Profile Name | Filename | Tile / Overlap / Guard | `--rgb-mode` | Default `--cond` | Capabilities & Guardrails |
-| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
-| `openastroai_denoise_v1` | `openastroai_denoise` | `AstroDenoiseNAFNet_fp32.onnx` | `512 / 32 / 0` | `linked` | `[1.0, 0.65]` | Asinh photometric-consistency denoise preserving faint pinpoint stars & dust |
-| `openastroai_starsep_v1` | `openastroai_starsep` | `AstroStarSepNet_fp32.onnx` | `512 / 96 / 0` | `independent` | `—` | Mono/SHO dual-branch starless separation with floor clamp `max(0, min_in - 2*sky_sigma)` |
-| `openastroai_starsep_rgb_v2` | `openastroai_starsep_rgb` | `AstroStarSepRGB_fp32.onnx` | `512 / 96 / 0` | `linked` | `—` | Native 3-channel color-preserving RGB starless separation |
-| `openastroai_deconv_v1` | `openastroai_deconv` | `AstroDeconvNAFNet_fp32.onnx` | `640 / 256 / 96` | `linked` | `[1.0, 0.85, 0.65]` | Mono spatially varying PSF deconvolution with auto `psf_map` & low-SNR/pre-stretch damping |
-| `openastroai_deconv_rgb_v2` | `openastroai_deconv_rgb` | `AstroDeconvRGB_fp32.onnx` | `640 / 256 / 96` | `linked` | `[1.0, 0.85, 0.65]` | Native 3-channel RGB deconvolution with auto `psf_map` & low-SNR/pre-stretch damping |
+| Model ID | Profile Name | Pinned Release | Filename | Tile / Overlap / Guard | `--rgb-mode` | Default `--cond` | Capabilities & Guardrails |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| `openastroai_denoise_v1` | `openastroai_denoise` | `v2.1.0` | `AstroDenoiseNAFNet_fp32.onnx` | `512 / 32 / 0` | `linked` | `[1.0, 0.65]` | Two-control Asinh photometric-consistency denoise preserving faint pinpoint stars & dust |
+| `openastroai_starsep_v1` | `openastroai_starsep` | `v3.0.0` | `AstroStarSepNet_fp32.onnx` | `512 / 96 / 0` | `independent` | `—` | Mono/SHO 512 multi-scale starless separation with floor clamp `max(0, min_in - 2*sky_sigma)` |
+| `openastroai_starsep_rgb_v2` | `openastroai_starsep_rgb` | `v2.1.0` | `AstroStarSepRGB_fp32.onnx` | `512 / 96 / 0` | `linked` | `—` | Native 3-channel color-preserving RGB starless separation |
+| `openastroai_deconv_v1` | `openastroai_deconv` | `v2.1.0` | `AstroDeconvNAFNet_fp32.onnx` | `640 / 256 / 96` | `linked` | `[1.0, 0.85, 0.65]` | Mono spatially varying PSF deconvolution with auto `psf_map` & low-SNR/pre-stretch damping |
+| `openastroai_deconv_rgb_v2` | `openastroai_deconv_rgb` | `v3.0.0` | `AstroDeconvRGB_fp32.onnx` | `640 / 256 / 96` | `linked` | `[1.0, 0.85, 0.65]` | Native 3-channel RGB deconvolution with auto `psf_map`, Correct-Only coma adapter & `co_gate` guard |
 
 Safety & reliability mechanisms in `backend/engine/ai_onnx.py` & `backend/cli.py`:
 - **Outdated weight detection**: Caches SHA-256 by `(resolved_path, mtime_ns, size)` and compares against `OPEN_SOURCE_MODEL_HUB`, setting `outdated=True` in `get_onnx_runtime_info()` and `weight_outdated=True` + `[WARN]` in `run_ai_task()`.
@@ -67,7 +67,7 @@ Safety & reliability mechanisms in `backend/engine/ai_onnx.py` & `backend/cli.py
 ## 4. Complete CLI Surface (35 Subcommands via `./astrolab`)
 
 - **Local AI & Star Separation**:
-  - `ai-models {status,list,download}` — Inspect ONNX/CoreML status, list hub SHA-256s, download `--all-openastroai` (5 OpenAstroAI v2.1.0 models)
+  - `ai-models {status,list,download}` — Inspect ONNX/CoreML status, list hub SHA-256s, download `--all-openastroai` (5 pinned OpenAstroAI v3.0/v2.1 models)
   - `ai-run INPUT -o OUT --profile P [--task T] [--rgb-mode auto|linked|independent] [--domain-mode auto|linear|stretched] [--cond ...] [--stars-out STARS] [--stars-mode additive|screen] [--overwrite]`
   - `star-separate INPUT --starless SL [--stars ST] [--overwrite]`
   - `star-recombine --starless SL --stars ST --mode screen|additive [--strength S] -o OUT [--overwrite]`
@@ -98,7 +98,7 @@ Safety & reliability mechanisms in `backend/engine/ai_onnx.py` & `backend/cli.py
 
 1. **macOS Gatekeeper prompt on `.dmg` app**: Hold `Control`+click `AstroLab.app` -> Open -> Open, or run `xattr -cr /Applications/AstroLab.app && open /Applications/AstroLab.app`.
 2. **`[WARN]` or `deconv_damped` during `ai-run`**: Run `openastroai_deconv*` and `openastroai_denoise` on linear data prior to `MAS`/`GHS` stretch, keep `auto_linear_norm` on, and follow profile defaults (`640/256/96` for Deconv).
-3. **`[旧版本/需更新]` or `weight_outdated=True`**: Run `./astrolab ai-models download --all-openastroai` to update local `.onnx` files to the `v2.1.0` SHA-256 digests.
+3. **`[旧版本/需更新]` or `weight_outdated=True`**: Run `./astrolab ai-models download --all-openastroai` to update local `.onnx` files to the pinned SHA-256 digests (`v3.0.0` StarSep Mono & Deconv RGB, `v2.1.0` Denoise/StarSep RGB/Deconv Mono).
 4. **Why `convert --to tiff16 --stf` looks dark/linear**: `--stf` applies display stretch only when converting to `png`/`jpeg`. For a visible stretched 16-bit TIFF, run `./astrolab run mas input.fits -o stretched.fits` first, then `convert stretched.fits --to tiff16`.
 5. **Cloudy middle frame in `nightscape dual-stack`**: `run_sky_ground_dual_stack` automatically checks star counts per frame; if the middle frame has `< 3` stars, it promotes the clearest frame automatically (or uses explicit `--ref-index`) and skips cloudy/unaligned frames while printing `sky_stack_degraded` if `< 2` sky frames pass.
 6. **Windows source commands**: Use `py -3 -m venv .venv` and `.\.venv\Scripts\python.exe -m backend.cli ...` instead of POSIX `./astrolab` and `./run.sh`.

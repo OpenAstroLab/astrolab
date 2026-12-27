@@ -1,6 +1,6 @@
 /** Main AstroLab v9.0 darkroom application controller. */
 
-import { api } from "./api.js?v=workflow-demo";
+import { api } from "./api.js";
 import { initAiBlindTestModal } from "./ai_blindtest.js";
 import { initBlinkModal } from "./blink.js";
 import { initCommandPalette } from "./command_palette.js?v=canvas-shell-1";
@@ -1647,7 +1647,41 @@ function initGlobalShortcuts() {
       return;
     }
 
-    if (openModal) return;
+    if (openModal) {
+      if (
+        openModal.id === "ai-blindtest-modal" &&
+        e.code === "Space" &&
+        !e.repeat &&
+        !e.shiftKey &&
+        !e.metaKey &&
+        !e.ctrlKey &&
+        !e.altKey
+      ) {
+        const typingInModal = isTextEntryElement(document.activeElement);
+        const activeElModal = document.activeElement;
+        const mTag = activeElModal?.tagName;
+        const mType = mTag === "INPUT" ? (activeElModal.type || "").toLowerCase() : "";
+        const mInteractive =
+          mTag === "BUTTON" ||
+          mTag === "SUMMARY" ||
+          mTag === "A" ||
+          mTag === "SELECT" ||
+          mType === "checkbox" ||
+          mType === "radio" ||
+          mType === "button" ||
+          mType === "submit" ||
+          activeElModal?.getAttribute?.("role") === "button" ||
+          activeElModal?.getAttribute?.("role") === "checkbox";
+        if (!typingInModal && !mInteractive) {
+          const blinkEv = new CustomEvent("astrolab:blindtest-blink", { cancelable: true });
+          window.dispatchEvent(blinkEv);
+          if (blinkEv.defaultPrevented) {
+            e.preventDefault();
+          }
+        }
+      }
+      return;
+    }
 
     if ((e.metaKey || e.ctrlKey) && !e.shiftKey && !e.altKey && e.key.toLowerCase() === "k") {
       e.preventDefault();
@@ -4465,18 +4499,30 @@ function renderInspector() {
         e.target.disabled = false;
       }
     });
-    document.getElementById("btn-save-icon").addEventListener("click", () => {
+    document.getElementById("btn-save-icon").addEventListener("click", async (e) => {
       if (!doc || doc.history_index <= 0) return showToast("当前图像尚无已执行步骤可保存", "warn");
       const name = document.getElementById("pi-icon-name").value.trim() || `${doc.name.split(".")[0]}_Icon`;
-      const steps = doc.history
-        .slice(1, doc.history_index + 1)
-        .filter((h) => h.op && h.enabled)
-        .map((h) => ({ op: h.op, label: h.label, params: h.params }));
-      if (!steps.length) return showToast("未检测到可复用的标准化步骤", "warn");
-      store.processIcons.push({ name, steps });
-      localStorage.setItem("astrolab_process_icons_v65", JSON.stringify(store.processIcons));
-      renderInspector();
-      showToast(`已保存工艺图标「${name}」`);
+      const btn = e.currentTarget;
+      btn.disabled = true;
+      try {
+        // Use authoritative portable recipe export so blind SPCC/SPFC pins (header: null), masks, and privacy scrubbing stay exact (R15-P1-05)
+        const rec = await api.getRecipe(doc.id);
+        const steps = Array.isArray(rec?.steps) ? rec.steps : [];
+        if (!steps.length) return showToast("未检测到可复用的标准化步骤", "warn");
+        store.processIcons.push({ name, steps });
+        try {
+          localStorage.setItem("astrolab_process_icons_v65", JSON.stringify(store.processIcons));
+        } catch (storageErr) {
+          store.processIcons.pop();
+          throw new Error("本地存储空间不足，无法保存包含大型栅格蒙版的工艺图标");
+        }
+        renderInspector();
+        showToast(`已保存工艺图标「${name}」`);
+      } catch (err) {
+        showToast(err?.message || "保存工艺图标失败", "error");
+      } finally {
+        btn.disabled = false;
+      }
     });
     body.querySelectorAll(".ic-apply").forEach((b) => {
       b.addEventListener("click", async () => {
@@ -4712,8 +4758,8 @@ function renderInspector() {
         <select id="ai-profile-select">
           <option value="openastroai_denoise">OpenAstroAI Denoise v2.1 (测光保真降噪)</option>
           <option value="openastroai_starsep_rgb">OpenAstroAI StarSep RGB v2.1 (推荐·彩色测光保色去星)</option>
-          <option value="openastroai_starsep">OpenAstroAI StarSep Mono v2.1 (窄带/单通道严格可逆去星)</option>
-          <option value="openastroai_deconv_rgb">OpenAstroAI Deconv RGB+PSF v2.1 (推荐·彩色空变PSF反卷积)</option>
+          <option value="openastroai_starsep">OpenAstroAI StarSep Mono v3.0 (窄带/单通道 512 多尺度去星)</option>
+          <option value="openastroai_deconv_rgb">OpenAstroAI Deconv RGB+PSF v3.0 (推荐·彩色空变PSF + 强彗差校正)</option>
           <option value="openastroai_deconv">OpenAstroAI Deconv Mono+PSF v2.1 (空变PSF彗差反卷积)</option>
           <option value="starnet_v2">StarNet++ v2 线性预拉伸去星</option>
           <option value="graxpert_denoise">GraXpert AI Denoise 降噪</option>
@@ -4868,9 +4914,14 @@ function renderInspector() {
       if (p.overlap) setSliderVal("ai-overlap", p.overlap);
       renderCondSliders(p);
       const modelSel = document.getElementById("ai-model-select");
-      if (modelSel && p.default_filename) {
-        if ([...modelSel.options].some((o) => o.value === p.default_filename)) {
+      if (modelSel) {
+        if (p.coreml_filename) {
+          // Keep automatic profile routing so the CoreML checkbox controls CoreML vs ONNX routing cleanly
+          modelSel.value = "builtin";
+        } else if (p.default_filename && [...modelSel.options].some((o) => o.value === p.default_filename)) {
           modelSel.value = p.default_filename;
+        } else if (profKey !== "custom") {
+          modelSel.value = "builtin";
         }
       }
     };
@@ -4920,7 +4971,7 @@ function renderInspector() {
         const sel = document.getElementById("ai-model-select");
         if (sel) {
           const cur = sel.value;
-          sel.innerHTML = `<option value="builtin">内置 32-bit 分块宿主 (Builtin Tiled)</option>` +
+          sel.innerHTML = `<option value="builtin">自动跟随所选预设 (Auto Profile / Builtin)</option>` +
             (st.models || []).map((m) => `<option value="${m.name}">${m.name} (${m.size_kb} KB${m.outdated ? " · 旧权重" : ""})</option>`).join("");
           if ([...sel.options].some((o) => o.value === cur)) sel.value = cur;
         }
@@ -4941,7 +4992,10 @@ function renderInspector() {
           applyProfileToUi(res.profile);
         }
         const sel = document.getElementById("ai-model-select");
-        if (sel && res.model?.name) sel.value = res.model.name;
+        const activeProf = profSel ? aiProfiles[profSel.value] : null;
+        if (sel && res.model?.name && !activeProf?.coreml_filename) {
+          sel.value = res.model.name;
+        }
         showToast(`模型 ${res.model.name} 下载完成 (${res.model.size_kb} KB)`);
       } catch (err) {
         showToast(err.message, "error");
@@ -5637,6 +5691,22 @@ function initWorkflowAndRecipes() {
         if (typeof v === "boolean") nextParams[k] = el.checked;
         else if (typeof v === "number") nextParams[k] = Number.isInteger(v) ? parseInt(el.value, 10) : parseFloat(el.value);
         else if (typeof v === "string") nextParams[k] = el.value;
+      }
+    }
+    // When switching AI profile in the history editor, drop unchanged stale model/profile defaults & pins (R7-P1-03)
+    const isAiStep = editingStepState.op === "ai_onnx" || editingStepState.spec?.id === "ai_onnx" || "profile" in editingStepState.params;
+    if (isAiStep && nextParams.profile !== editingStepState.params.profile) {
+      const staleDerived = [
+        "model_name", "task", "tile_size", "overlap", "guard_margin",
+        "pre_stretch", "target_bg", "auto_linear_norm", "rgb_mode",
+        "domain_mode", "two_stage_residual", "cond_vec", "effective_cond_vec",
+      ];
+      const pinKeys = ["model_sha256", "fallback_used", "engine", "resolved_model_path", "pinned_replay"];
+      for (const pk of pinKeys) delete nextParams[pk];
+      for (const sk of staleDerived) {
+        if (JSON.stringify(nextParams[sk]) === JSON.stringify(editingStepState.params[sk])) {
+          delete nextParams[sk];
+        }
       }
     }
     try {
@@ -6361,8 +6431,11 @@ async function bootstrap() {
   // exposes viewport on window for automated Playwright/CDP FPS & pan latency probes
   window.__astrolabViewport = viewport;
   window.__astrolabStore = store;
+  let workspaceRefreshGen = 0;
   window.__astrolabRefreshWorkspace = async (fit = false, focusDocId = null) => {
+    const myGen = ++workspaceRefreshGen;
     const docRes = await api.listDocuments();
+    if (myGen !== workspaceRefreshGen) return;
     store.documents = docRes.documents || [];
     if (focusDocId && store.documents.some((d) => d.id === focusDocId)) {
       store.activeDocId = focusDocId;
@@ -6370,6 +6443,7 @@ async function bootstrap() {
       store.activeDocId = store.documents[0].id;
     }
     await refreshWorkspace(fit);
+    if (myGen !== workspaceRefreshGen) return;
     renderInspector();
   };
   window.__astrolabDispatchCommand = (action) => {

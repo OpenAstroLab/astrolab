@@ -445,7 +445,7 @@ async function main() {
       // S09 + S20: Concurrent HUD job blocked + synchronous MAS blocked on same active document
       const secondBlocked = await page.evaluate(async () => {
         try {
-          const { api } = await import("/js/api.js?v=workflow-demo");
+          const { api } = await import("/js/api.js");
           await api.runWithJobHUD(() => api.submitJob({ kind: "process", op: "mas", doc_id: window.__astrolabStore.activeDocId }), "重叠任务");
           return false;
         } catch (err) {

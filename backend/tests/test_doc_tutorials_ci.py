@@ -190,3 +190,26 @@ def test_seo_geo_and_version_consistency() -> None:
 
     for md in sorted((REPO_ROOT / "docs" / "tutorials").glob("*.md")):
         assert "манифест" not in md.read_text(encoding="utf-8")
+
+    # Published docs/site/tutorials must reflect the mixed v3.0/v2.1 OpenAstroAI matrix (not stale all-v2.1)
+    for rel_path in (
+        "docs/index.html",
+        "docs/Documentation.md",
+        "docs/examples/README.md",
+        "docs/tutorials/README.md",
+        "docs/tutorials/deep-sky-wbpp-openastroai.md",
+    ):
+        txt = (REPO_ROOT / rel_path).read_text(encoding="utf-8")
+        assert "OpenAstroAI v2.1" not in txt, f"Stale all-v2.1 wording in {rel_path}"
+        assert "OpenAstroAI `v2.1.0`" not in txt, f"Stale all-v2.1.0 wording in {rel_path}"
+        assert "v3.0" in txt, f"Missing v3.0 matrix reference in {rel_path}"
+
+    # Published function/file counts must stay synchronized with docs/reference/README.md
+    ref_readme = (REPO_ROOT / "docs" / "reference" / "README.md").read_text(encoding="utf-8")
+    cm = re.search(r"Reference entries for \*\*([\d,]+)\*\* .*? in \*\*(\d+)\*\* first-party source files", ref_readme)
+    assert cm is not None, "Could not parse counts from docs/reference/README.md"
+    fn_count, file_count = cm.group(1), cm.group(2)
+    assert fn_count in (REPO_ROOT / "README.md").read_text(encoding="utf-8")
+    assert fn_count in (REPO_ROOT / "README_EN.md").read_text(encoding="utf-8")
+    assert f"<strong>{fn_count}</strong><span>Indexed Functions across {file_count} Files</span>" in html_doc
+    assert f"({file_count} first-party source files)" in (REPO_ROOT / "docs" / "Documentation.md").read_text(encoding="utf-8")

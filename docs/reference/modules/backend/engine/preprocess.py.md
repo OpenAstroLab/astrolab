@@ -76,7 +76,7 @@ def detect_stars( img: np.ndarray, threshold_sigma: float = 5.5, max_stars: int 
 
 > Detect stars with subpixel centroids, flux, FWHM, and elongation eccentricity.
 
-[Source](../../../../../backend/engine/preprocess.py#L142-L212) · [Call site in test_v5.py](../../../../../backend/tests/test_v5.py#L151)
+[Source](../../../../../backend/engine/preprocess.py#L142-L215) · [Call site in test_v5.py](../../../../../backend/tests/test_v5.py#L151)
 
 ## `measure_subframe_quality`
 
@@ -86,7 +86,7 @@ def measure_subframe_quality(img: np.ndarray, stars: list[dict[str, float]] | No
 
 > Compute SubframeSelector-style metrics (FWHM, eccentricity, noise MAD, quality score).
 
-[Source](../../../../../backend/engine/preprocess.py#L215-L252) · [Call site in test_v2.py](../../../../../backend/tests/test_v2.py#L42) · [Call site in test_v5.py](../../../../../backend/tests/test_v5.py#L135)
+[Source](../../../../../backend/engine/preprocess.py#L218-L258) · [Call site in test_v2.py](../../../../../backend/tests/test_v2.py#L42) · [Call site in test_v5.py](../../../../../backend/tests/test_v5.py#L135)
 
 ## `evaluate_subframe_formula`
 
@@ -96,7 +96,7 @@ def evaluate_subframe_formula(formula: str, metrics: dict[str, Any]) -> float
 
 > Safely evaluate a custom SubframeSelector weight expression using AST node whitelisting.
 
-[Source](../../../../../backend/engine/preprocess.py#L276-L332) · [Call site in test_v7.py](../../../../../backend/tests/test_v7.py#L176)
+[Source](../../../../../backend/engine/preprocess.py#L282-L338) · [Call site in test_v7.py](../../../../../backend/tests/test_v7.py#L176)
 
 ## `evaluate_subframe_formula._eval`
 
@@ -104,7 +104,7 @@ def evaluate_subframe_formula(formula: str, metrics: dict[str, Any]) -> float
 def _eval(node: ast.AST) -> float
 ```
 
-[Source](../../../../../backend/engine/preprocess.py#L301-L327)
+[Source](../../../../../backend/engine/preprocess.py#L307-L333)
 
 ## `_triangle_descriptors`
 
@@ -114,7 +114,7 @@ def _triangle_descriptors(stars: list[dict[str, float]], limit: int = 28) -> tup
 
 > Compute scale- and rotation-invariant triangle side-ratio features.
 
-[Source](../../../../../backend/engine/preprocess.py#L335-L363)
+[Source](../../../../../backend/engine/preprocess.py#L341-L369)
 
 ## `align_frame`
 
@@ -124,7 +124,7 @@ def align_frame( target: np.ndarray, ref_stars: list[dict[str, float]], target_s
 
 > Register target frame onto reference star positions via triangle invariants + RANSAC.
 
-[Source](../../../../../backend/engine/preprocess.py#L366-L456)
+[Source](../../../../../backend/engine/preprocess.py#L372-L462)
 
 ## `align_frame_tps`
 
@@ -134,7 +134,7 @@ def align_frame_tps( target: np.ndarray, ref_stars: list[dict[str, float]], targ
 
 > 2-stage alignment: RANSAC similarity + 2D Thin-Plate Spline (TPS) non-rigid distortion correction.
 
-[Source](../../../../../backend/engine/preprocess.py#L459-L534) · [Call site in test_v5.py](../../../../../backend/tests/test_v5.py#L151)
+[Source](../../../../../backend/engine/preprocess.py#L465-L540) · [Call site in test_v5.py](../../../../../backend/tests/test_v5.py#L151)
 
 ## `local_normalize`
 
@@ -144,7 +144,7 @@ def local_normalize( target: np.ndarray, reference: np.ndarray, scale_px: int = 
 
 > Match target frame's large-scale sky gradient & contrast to reference frame (LocalNormalization).
 
-[Source](../../../../../backend/engine/preprocess.py#L537-L579) · [Call site in test_v2.py](../../../../../backend/tests/test_v2.py#L72)
+[Source](../../../../../backend/engine/preprocess.py#L543-L585) · [Call site in test_v2.py](../../../../../backend/tests/test_v2.py#L72)
 
 ## `local_normalize._smooth_bg`
 
@@ -152,7 +152,7 @@ def local_normalize( target: np.ndarray, reference: np.ndarray, scale_px: int = 
 def _smooth_bg(plane: np.ndarray) -> tuple[np.ndarray, float, float]
 ```
 
-[Source](../../../../../backend/engine/preprocess.py#L554-L565)
+[Source](../../../../../backend/engine/preprocess.py#L560-L571)
 
 ## `local_normalize._norm_plane`
 
@@ -160,7 +160,7 @@ def _smooth_bg(plane: np.ndarray) -> tuple[np.ndarray, float, float]
 def _norm_plane(t_p: np.ndarray, r_p: np.ndarray) -> np.ndarray
 ```
 
-[Source](../../../../../backend/engine/preprocess.py#L567-L572)
+[Source](../../../../../backend/engine/preprocess.py#L573-L578)
 
 ## `integrate_frames`
 
@@ -170,7 +170,7 @@ def integrate_frames( frames: list[np.ndarray], method: str = "winsorized_sigma"
 
 > Stack aligned frames: Average, Median, FastIntegration, Sigma Clip, or Winsorized Sigma Clip.
 
-[Source](../../../../../backend/engine/preprocess.py#L582-L739) · [Call site in test_v110.py](../../../../../backend/tests/test_v110.py#L46) · [Call site in test_v2.py](../../../../../backend/tests/test_v2.py#L74) · [Call site in test_v4.py](../../../../../backend/tests/test_v4.py#L100)
+[Source](../../../../../backend/engine/preprocess.py#L588-L745) · [Call site in test_v110.py](../../../../../backend/tests/test_v110.py#L46) · [Call site in test_v2.py](../../../../../backend/tests/test_v2.py#L74) · [Call site in test_v4.py](../../../../../backend/tests/test_v4.py#L100)
 
 ## `drizzle_integrate`
 
@@ -180,7 +180,7 @@ def drizzle_integrate( frames: Sequence[FrameSource], scale: int = 2, method: st
 
 > 2x Fast Drizzle upsampled Lanczos integration for sub-pixel detail recovery.
 
-[Source](../../../../../backend/engine/preprocess.py#L742-L768) · [Call site in test_v2.py](../../../../../backend/tests/test_v2.py#L94)
+[Source](../../../../../backend/engine/preprocess.py#L748-L774) · [Call site in test_v2.py](../../../../../backend/tests/test_v2.py#L94)
 
 ## `cfa_drizzle_integrate`
 
@@ -190,7 +190,7 @@ def cfa_drizzle_integrate( cfa_frames: Sequence[FrameSource], matrices: list[np.
 
 > True CFA Bayer Drizzle: splat raw R/G/B photosites directly into upsampled RGB grid without pre-debayer blur.
 
-[Source](../../../../../backend/engine/preprocess.py#L771-L848) · [Call site in test_v45.py](../../../../../backend/tests/test_v45.py#L103)
+[Source](../../../../../backend/engine/preprocess.py#L777-L854) · [Call site in test_v45.py](../../../../../backend/tests/test_v45.py#L103)
 
 ## `run_wbpp_pipeline`
 
@@ -200,7 +200,7 @@ def run_wbpp_pipeline( light_items: list[tuple[str, FrameSource]], darks: list[F
 
 > Execute full WBPP 3.0: Calibration -> Cosmetic -> Debayer / CFA Drizzle -> SubframeSelector -> Alignment -> LocalNorm -> Integration/Drizzle.
 
-[Source](../../../../../backend/engine/preprocess.py#L851-L1119) · [Call site in test_all.py](../../../../../backend/tests/test_all.py#L179) · [Call site in test_v2.py](../../../../../backend/tests/test_v2.py#L78) · [Call site in test_v7.py](../../../../../backend/tests/test_v7.py#L183)
+[Source](../../../../../backend/engine/preprocess.py#L857-L1125) · [Call site in test_all.py](../../../../../backend/tests/test_all.py#L179) · [Call site in test_v2.py](../../../../../backend/tests/test_v2.py#L78) · [Call site in test_v7.py](../../../../../backend/tests/test_v7.py#L183)
 
 ## `run_wbpp_pipeline.master_frame`
 
@@ -208,7 +208,7 @@ def run_wbpp_pipeline( light_items: list[tuple[str, FrameSource]], darks: list[F
 def master_frame(frames: list[FrameSource] | None) -> np.ndarray | None
 ```
 
-[Source](../../../../../backend/engine/preprocess.py#L885-L891)
+[Source](../../../../../backend/engine/preprocess.py#L891-L897)
 
 ## `run_wbpp_pipeline.stage`
 
@@ -216,7 +216,7 @@ def master_frame(frames: list[FrameSource] | None) -> np.ndarray | None
 def stage(kind: str, idx: int, pixels: np.ndarray) -> FrameSource
 ```
 
-[Source](../../../../../backend/engine/preprocess.py#L893-L894)
+[Source](../../../../../backend/engine/preprocess.py#L899-L900)
 
 ## `_norm_filter_name`
 
@@ -224,7 +224,7 @@ def stage(kind: str, idx: int, pixels: np.ndarray) -> FrameSource
 def _norm_filter_name(header: dict[str, Any]) -> str
 ```
 
-[Source](../../../../../backend/engine/preprocess.py#L1122-L1124)
+[Source](../../../../../backend/engine/preprocess.py#L1128-L1130)
 
 ## `_parse_exptime`
 
@@ -232,7 +232,7 @@ def _norm_filter_name(header: dict[str, Any]) -> str
 def _parse_exptime(header: dict[str, Any]) -> float | None
 ```
 
-[Source](../../../../../backend/engine/preprocess.py#L1127-L1134)
+[Source](../../../../../backend/engine/preprocess.py#L1133-L1140)
 
 ## `run_wbpp_grouped_pipeline`
 
@@ -242,7 +242,7 @@ def run_wbpp_grouped_pipeline( light_entries: list[tuple[str, FrameSource, dict[
 
 > Group lights by FITS FILTER, match Flats by filter and Darks by closest EXPTIME, and stack each group.
 
-[Source](../../../../../backend/engine/preprocess.py#L1137-L1191) · [Call site in test_v45.py](../../../../../backend/tests/test_v45.py#L119)
+[Source](../../../../../backend/engine/preprocess.py#L1143-L1197) · [Call site in test_v45.py](../../../../../backend/tests/test_v45.py#L119)
 
 ## `star_align_standalone`
 
@@ -252,7 +252,7 @@ def star_align_standalone( target: np.ndarray, reference: np.ndarray, distortion
 
 > Standalone PixInsight StarAlignment: register target frame onto reference frame.
 
-[Source](../../../../../backend/engine/preprocess.py#L1194-L1217) · [Call site in test_v65.py](../../../../../backend/tests/test_v65.py#L40)
+[Source](../../../../../backend/engine/preprocess.py#L1200-L1223) · [Call site in test_v65.py](../../../../../backend/tests/test_v65.py#L40)
 
 ## `normalized_scale_gradient`
 
@@ -262,7 +262,7 @@ def normalized_scale_gradient( target: np.ndarray, reference: np.ndarray, grid_n
 
 > NSG (NormalizedScaleGradient): match photometric stellar flux scale and smooth sky gradient.
 
-[Source](../../../../../backend/engine/preprocess.py#L1220-L1318) · [Call site in test_v65.py](../../../../../backend/tests/test_v65.py#L48)
+[Source](../../../../../backend/engine/preprocess.py#L1226-L1324) · [Call site in test_v65.py](../../../../../backend/tests/test_v65.py#L48)
 
 ## `drizzle_integrate_drop_shrink`
 
@@ -272,4 +272,4 @@ def drizzle_integrate_drop_shrink( frames: Sequence[FrameSource], shifts: list[t
 
 > True Fruchterman-Hook sub-pixel Drizzle integration with configurable drop shrink.
 
-[Source](../../../../../backend/engine/preprocess.py#L1321-L1421) · [Call site in test_v65.py](../../../../../backend/tests/test_v65.py#L59)
+[Source](../../../../../backend/engine/preprocess.py#L1327-L1427) · [Call site in test_v65.py](../../../../../backend/tests/test_v65.py#L59)

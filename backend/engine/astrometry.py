@@ -2,7 +2,9 @@
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 import math
+import re
 import shutil
 import subprocess
 import tempfile
@@ -91,40 +93,72 @@ def build_tan_wcs_header(
     }
 
 
-def parse_wcs(header: dict[str, Any], width: int, height: int) -> WCS | None:
-    """Parse an astropy WCS object from a document header dictionary, or return None."""
-    if not header or ("CRVAL1" not in header and "CTYPE1" not in header):
+_ALT_WCS_CARD_RE = re.compile(
+    r"^(?:WCSAXES|WCSNAME|CTYPE\d+|CUNIT\d+|CRPIX\d+|CRVAL\d+|CDELT\d+|CROTA\d+|"
+    r"(?:CD|PC|PV|PS)\d+_\d+|(?:CD|PC)\d{6}|CRDER\d+|CSYER\d+|"
+    r"LONPOLE|LATPOLE|RADESYS|RADECSYS|EQUINOX)[A-Z]$"
+)
+_PRIMARY_AXIS_SINGLE_RE = re.compile(r"^(?:CTYPE|CUNIT|CRPIX|CRVAL|CDELT|CROTA|CRDER|CSYER)(\d+)$")
+_PRIMARY_AXIS_PAIR_RE = re.compile(r"^(?:CD|PC)(\d+)_(\d+)$")
+_PRIMARY_LEGACY_PAIR_RE = re.compile(r"^(?:CD|PC)(\d{3})(\d{3})$")
+_PRIMARY_AXIS_PARAM_RE = re.compile(r"^(?:PV|PS)(\d+)_\d+$")
+
+
+def parse_wcs(header: Mapping[str, Any] | None, width: int, height: int) -> WCS | None:
+    """Parse an astropy primary celestial WCS object from a header mapping (supporting Fortran D exponents, LONPOLE/LATPOLE, TPV/PV, and arbitrary-order SIP while excluding alternate WCS cards and uncoupled higher-axis >=3 -TAB lookups) (R26-P0-02..R34-P0-02)."""
+    from backend.engine.image_wcs import _LOOKUP, fits_wcs_card_value, image_wcs
+
+    if not isinstance(header, Mapping) or not header:
         return None
+    raw_wcs = image_wcs(header)
+    if not raw_wcs or ("CRVAL1" not in raw_wcs and "CTYPE1" not in raw_wcs):
+        return None
+    # Collect primary WCS cards only (never let alternate WCS cards like CD3_1A pollute primary parsing) (R34-P0-01)
+    primary_items: list[tuple[str, str, Any]] = []
+    for k, raw in raw_wcs.items():
+        ku = str(k).strip().upper()
+        if ku in ("PIXSCALE", "FOV_ARCM") or _LOOKUP.fullmatch(ku) or _ALT_WCS_CARD_RE.match(ku):
+            continue
+        primary_items.append((k, ku, raw))
+
+    has_coupled_3plus = False
+    for _, ku, raw in primary_items:
+        mp = _PRIMARY_AXIS_PAIR_RE.match(ku) or _PRIMARY_LEGACY_PAIR_RE.match(ku)
+        if mp:
+            i_ax, j_ax = int(mp.group(1)), int(mp.group(2))
+            if (i_ax >= 3) != (j_ax >= 3):
+                try:
+                    if float(fits_wcs_card_value(ku, raw)) != 0.0:
+                        has_coupled_3plus = True
+                        break
+                except (TypeError, ValueError):
+                    pass
     fh = fits.Header()
     fh["NAXIS"] = 2
     fh["NAXIS1"] = int(width)
     fh["NAXIS2"] = int(height)
-    wcs_keys = (
-        "CTYPE1", "CTYPE2", "CUNIT1", "CUNIT2", "CRPIX1", "CRPIX2",
-        "CRVAL1", "CRVAL2", "CD1_1", "CD1_2", "CD2_1", "CD2_2",
-        "PC1_1", "PC1_2", "PC2_1", "PC2_2",
-        "CDELT1", "CDELT2", "CROTA2", "EQUINOX", "RADESYS",
-        "A_ORDER", "A_2_0", "A_1_1", "A_0_2", "B_ORDER", "B_2_0", "B_1_1", "B_0_2",
-        "AP_ORDER", "AP_2_0", "AP_1_1", "AP_0_2", "BP_ORDER", "BP_2_0", "BP_1_1", "BP_0_2",
-    )
-    for k in wcs_keys:
-        if k not in header:
+    for k, ku, raw in primary_items:
+        if not has_coupled_3plus:
+            ms = _PRIMARY_AXIS_SINGLE_RE.match(ku)
+            if ms and int(ms.group(1)) >= 3:
+                continue
+            mpar = _PRIMARY_AXIS_PARAM_RE.match(ku)
+            if mpar and int(mpar.group(1)) >= 3:
+                continue
+            if ku == "WCSAXES":
+                continue
+            mp = _PRIMARY_AXIS_PAIR_RE.match(ku) or _PRIMARY_LEGACY_PAIR_RE.match(ku)
+            if mp and (int(mp.group(1)) >= 3 or int(mp.group(2)) >= 3):
+                continue
+        val = fits_wcs_card_value(k, raw)
+        if isinstance(val, str):
+            val = val.strip()
+        try:
+            fh[k] = val
+        except Exception:
             continue
-        raw = header[k]
-        if k in ("CTYPE1", "CTYPE2", "CUNIT1", "CUNIT2", "RADESYS"):
-            fh[k] = str(raw).strip()
-        elif k.endswith("_ORDER"):
-            try:
-                fh[k] = int(float(raw))
-            except (TypeError, ValueError):
-                pass
-        else:
-            try:
-                fh[k] = float(raw)
-            except (TypeError, ValueError):
-                pass
     try:
-        w = WCS(fh)
+        w = WCS(fh, naxis=2)
         if w.has_celestial:
             return w
     except Exception:

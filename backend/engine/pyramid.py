@@ -25,9 +25,12 @@ def _pack_rgba16f_bytes(arr: np.ndarray, mask: np.ndarray | None = None) -> byte
         out[..., 1] = mono
         out[..., 2] = mono
     else:
-        # Pack the channels directly into the output, including for strided tile views.
-        for channel in range(3):
+        # Pack the channels directly into the output, supporting 2-channel and 3-channel frames (R32-P1-02).
+        n_ch = min(3, int(arr.shape[-1]))
+        for channel in range(n_ch):
             np.clip(arr[..., channel], 0.0, 1.0, out=out[..., channel])
+        for channel in range(n_ch, 3):
+            out[..., channel] = 0.0
 
     if mask is not None and mask.shape[:2] == (h, w):
         np.clip(mask, 0.0, 1.0, out=out[..., 3])
@@ -129,10 +132,10 @@ class PyramidCache:
         version: str,
         full_data: np.ndarray,
         mask: np.ndarray | None = None,
-        mask_revision: int = 0,
+        mask_revision: int | str | tuple[Any, ...] = 0,
         max_dim: int = 2048,
     ) -> tuple[bytes, int, int]:
-        key = (doc_id, int(revision), str(version), int(max_dim), int(mask_revision))
+        key = (doc_id, int(revision), str(version), int(max_dim), mask_revision)
         with self._lock:
             hit = self._base_tex.get(key)
             if hit is not None:

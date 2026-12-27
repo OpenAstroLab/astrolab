@@ -38,7 +38,7 @@ jobs:
           npm install -D playwright
           npx playwright install chromium
 
-      - name: Stage OpenAstroAI v2.1.0 ONNX Weights (SHA-256 Verified)
+      - name: Stage OpenAstroAI (v3.0/v2.1) ONNX Weights (SHA-256 Verified)
         env:
           ASTROLAB_USER_DATA_DIR: ${{ runner.temp }}/astrolab-user-data
         run: |
@@ -79,11 +79,12 @@ jobs:
           SHA_FILE="dist/SHA256SUMS-${TAG}.txt"
           (cd dist && shasum -a 256 "$(basename "${DMG_FILE}")") > "${SHA_FILE}"
           cat > /tmp/release_notes.md <<EOF
-          ## AstroLab ${TAG} — OpenAstroAI v2.1.0, Nightscape Reliability & Executable Docs
+          ## AstroLab ${TAG} — OpenAstroAI (v3.0/v2.1), Anonymous A/B Blind-Test & Executable Docs
 
           ### Highlights
           - **Full 32-bit Linear Astrophotography & RAW Darkroom**: WBPP 3.0 multi-night calibration & stacking, blind Quad-Hash + TAN-SIP WCS plate solving, SPCC/SPFC calibration, continuous radial \`BXT-Lite\`, 2D FFT periodic banding removal, \`LinearDehaze\`, Nightscape Pack & dual-stack, \`.SER\`/\`.AVI\` planetary lucky imaging, and WebGL2 \`RGBA16F\` GPU preview.
-          - **OpenAstroAI v2.1.0 Integration**: Built-in SHA-256 verified support for Mono & RGB ONNX/CoreML models (\`Denoise\`, \`StarSep\`, \`Deconv\` with 2D PSF field conditioning).
+          - **OpenAstroAI Integration (v3.0/v2.1 Matrix)**: Built-in SHA-256 verified ONNX weights with optional local CoreML FP16 acceleration (\`v3.0.0\` StarSep Mono & Deconv RGB with Correct-Only coma adapter + \`co_gate\` guard; \`v2.1.0\` two-control photometric Denoise, StarSep RGB, and Deconv Mono).
+          - **Anonymous A/B Blind-Test & Failure-ROI Workbench**: Shared-STF synchronized comparison, diverging luminance/chromatic diff views, crash-safe atomic single-vote JSONL ledger with torn-tail recovery, and WCS-preserving failure-ROI case-pack exports.
           - **CI-Verified Release Gates**: All 6 Apple Silicon release gates passing (unit suite, 52 scientific benchmarks, Metal GPU parity & memory redlines, signed app smoke test, and Chromium WebGL2 Playwright verification).
 
           ### macOS Apple Silicon Installation
@@ -99,6 +100,6 @@ jobs:
           else
             gh release create "${TAG}" "${DMG_FILE}" "${SHA_FILE}" \
               --target "${GITHUB_SHA}" \
-              --title "AstroLab ${TAG} — OpenAstroAI v2.1.0, Nightscape Reliability & Executable Docs" \
+              --title "AstroLab ${TAG} — OpenAstroAI (v3.0/v2.1), A/B Blind-Test & Executable Docs" \
               --notes-file /tmp/release_notes.md
           fi

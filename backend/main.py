@@ -6,11 +6,13 @@ import io
 from functools import lru_cache
 from pathlib import Path
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
 from fastapi.middleware.cors import CORSMiddleware
-from fastapi.responses import Response
+from fastapi.responses import JSONResponse, Response
 from fastapi.staticfiles import StaticFiles
 from PIL import Image, ImageDraw
+
+from backend.state import MaskMismatchError, StaleRevisionError
 
 from backend.api import (
     ai_blindtest,
@@ -34,6 +36,16 @@ except Exception:
     pass
 
 app = FastAPI(title="AstroLab", version="11.6.0")
+
+
+@app.exception_handler(StaleRevisionError)
+async def _stale_revision_handler(_request: Request, exc: StaleRevisionError) -> JSONResponse:
+    return JSONResponse(status_code=409, content={"detail": str(exc)})
+
+
+@app.exception_handler(MaskMismatchError)
+async def _mask_mismatch_handler(_request: Request, exc: MaskMismatchError) -> JSONResponse:
+    return JSONResponse(status_code=400, content={"detail": str(exc)})
 
 app.add_middleware(
     CORSMiddleware,

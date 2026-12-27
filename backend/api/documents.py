@@ -87,38 +87,52 @@ class RawModeSwitchRequest(BaseModel):
 def switch_document_raw_mode(doc_id: str, req: RawModeSwitchRequest) -> dict[str, Any]:
     """Re-decode an already opened camera RAW document in astro_linear, photo_wb, or cfa mode."""
     doc = _get_doc_or_404(doc_id)
-    raw_bytes: bytes | None = None
-    if doc.raw_source_cache_path is not None and doc.raw_source_cache_path.exists():
-        raw_bytes = doc.raw_source_cache_path.read_bytes()
-    elif doc.source_path:
-        sp = Path(doc.source_path)
-        if sp.is_file():
-            raw_bytes = sp.read_bytes()
+    with doc.lock:
+        base_rev = doc.revision
+        doc_name = doc.name
+        raw_bytes: bytes | None = None
+        if doc.raw_source_cache_path is not None and doc.raw_source_cache_path.exists():
+            raw_bytes = doc.raw_source_cache_path.read_bytes()
+        elif doc.source_path:
+            sp = Path(doc.source_path)
+            if sp.is_file():
+                raw_bytes = sp.read_bytes()
     if raw_bytes is None:
         raise HTTPException(status_code=400, detail="当前文档不包含可重解码的原始相机 RAW 数据")
 
     try:
-        new_data, new_hdr = load_image_bytes(doc.name, raw_bytes, raw_mode=req.raw_mode)
+        new_data, new_hdr = load_image_bytes(doc_name, raw_bytes, raw_mode=req.raw_mode)
     except Exception as exc:
         raise HTTPException(status_code=400, detail=f"RAW 模式重解码失败: {exc}") from exc
 
-    # RAW mode switching starts over on the original pixel grid.
-    original = doc.history[0]
-    doc.capture_current_wcs()
-    if new_data.shape[:2] == original.data.shape[:2]:
-        new_hdr = {**original.wcs, **new_hdr}
+    # RAW mode switching starts over on the original pixel grid atomically under doc.lock (P1-02).
+    with doc.lock:
+        if doc.revision != base_rev:
+            raise HTTPException(status_code=409, detail="文档在 RAW 重解码期间被并发修改，已中止覆盖")
+        original = doc.history[0]
+        doc.capture_current_wcs()
+        native_raw_wcs = image_wcs(new_hdr)
+        if new_data.shape[:2] == original.data.shape[:2]:
+            new_hdr = {**original.wcs, **new_hdr}
 
-    for e in doc.history:
-        e.cleanup()
-    doc.header = new_hdr
-    doc.data = new_data
-    doc.history = [HistoryEntry(label=f"原始图像 ({new_hdr.get('RAW_MODE', req.raw_mode)})", params={}, data=new_data.copy(), wcs=image_wcs(new_hdr))]
-    doc.history_index = 0
-    doc.stf_enabled = True
-    doc.stf_linked = True
-    doc.refresh_auto_stf()
-    doc._bump_revision()
-    return {"document": doc.summary()}
+        for e in doc.history:
+            e.cleanup()
+        doc.header = new_hdr
+        doc.data = new_data
+        doc.history = [HistoryEntry(label=f"原始图像 ({new_hdr.get('RAW_MODE', req.raw_mode)})", params={}, data=new_data.copy(), wcs=image_wcs(new_hdr))]
+        doc.history_index = 0
+        doc.history_truncated = False
+        from backend.state import _has_any_celestial_wcs
+
+        # Record native RAW WCS (before merging user-injected original.wcs) so recipe export still recognizes user-solved DNGs (R20-P1-02)
+        doc.initial_wcs_snapshot = native_raw_wcs
+        doc.initial_has_wcs = _has_any_celestial_wcs(native_raw_wcs, new_data.shape)
+        doc.truncated_had_wcs = False
+        doc.stf_enabled = True
+        doc.stf_linked = True
+        doc.refresh_auto_stf()
+        doc._bump_revision()
+        return {"document": doc.summary()}
 
 
 @router.post("/demo")
@@ -189,7 +203,10 @@ async def load_document_project(file: UploadFile = File(...)) -> dict[str, Any]:
 @router.get("/{doc_id}/recipe")
 def get_document_recipe(doc_id: str) -> dict[str, Any]:
     doc = _get_doc_or_404(doc_id)
-    return doc.export_recipe()
+    try:
+        return doc.export_recipe()
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
 
 @router.delete("/{doc_id}")
@@ -215,39 +232,39 @@ def duplicate_document(doc_id: str) -> dict[str, Any]:
 @router.post("/{doc_id}/undo")
 def undo_document(doc_id: str) -> dict[str, Any]:
     doc = _get_doc_or_404(doc_id)
-    ok = doc.undo()
-    if doc.stf_enabled:
-        doc.refresh_auto_stf()
-    return {"changed": ok, "document": doc.summary()}
+    with doc.lock:
+        ok = doc.undo()
+        return {"changed": ok, "document": doc.summary()}
 
 
 @router.post("/{doc_id}/redo")
 def redo_document(doc_id: str) -> dict[str, Any]:
     doc = _get_doc_or_404(doc_id)
-    ok = doc.redo()
-    if doc.stf_enabled:
-        doc.refresh_auto_stf()
-    return {"changed": ok, "document": doc.summary()}
+    with doc.lock:
+        ok = doc.redo()
+        return {"changed": ok, "document": doc.summary()}
 
 
 @router.post("/{doc_id}/history/{index}")
 def jump_history(doc_id: str, index: int) -> dict[str, Any]:
     doc = _get_doc_or_404(doc_id)
-    if not doc.jump_history(index):
-        raise HTTPException(status_code=400, detail="无效的历史索引")
-    if doc.stf_enabled:
-        doc.refresh_auto_stf()
-    return {"document": doc.summary()}
+    with doc.lock:
+        if not doc.jump_history(index):
+            raise HTTPException(status_code=400, detail="无效的历史索引")
+        return {"document": doc.summary()}
 
 
 @router.post("/{doc_id}/history/{index}/toggle")
 def toggle_history_step(doc_id: str, index: int) -> dict[str, Any]:
     doc = _get_doc_or_404(doc_id)
-    if not doc.toggle_step(index):
-        raise HTTPException(status_code=400, detail="该历史节点不支持非破坏式切换")
-    if doc.stf_enabled:
-        doc.refresh_auto_stf()
-    return {"document": doc.summary()}
+    try:
+        if not doc.toggle_step(index):
+            raise HTTPException(status_code=400, detail="该历史节点不支持非破坏式切换")
+    except (ValueError, FileNotFoundError, RuntimeError) as exc:
+        code = 409 if isinstance(exc, RuntimeError) and "并发修改" in str(exc) else 400
+        raise HTTPException(status_code=code, detail=f"重放管线失败: {exc}") from exc
+    with doc.lock:
+        return {"document": doc.summary()}
 
 
 @router.post("/{doc_id}/history/{index}/edit")
@@ -259,21 +276,24 @@ def edit_history_step(doc_id: str, index: int, body: dict[str, Any]) -> dict[str
     try:
         if not doc.edit_step(index, params):
             raise HTTPException(status_code=400, detail="该历史节点不支持参数重编辑")
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
-    if doc.stf_enabled:
-        doc.refresh_auto_stf()
-    return {"document": doc.summary()}
+    except (ValueError, FileNotFoundError, RuntimeError) as exc:
+        code = 409 if isinstance(exc, RuntimeError) and "并发修改" in str(exc) else 400
+        raise HTTPException(status_code=code, detail=f"重放管线失败: {exc}") from exc
+    with doc.lock:
+        return {"document": doc.summary()}
 
 
 @router.delete("/{doc_id}/history/{index}")
 def delete_history_step(doc_id: str, index: int) -> dict[str, Any]:
     doc = _get_doc_or_404(doc_id)
-    if not doc.delete_step(index):
-        raise HTTPException(status_code=400, detail="无法删除原始图像节点")
-    if doc.stf_enabled:
-        doc.refresh_auto_stf()
-    return {"document": doc.summary()}
+    try:
+        if not doc.delete_step(index):
+            raise HTTPException(status_code=400, detail="无法删除原始图像节点")
+    except (ValueError, FileNotFoundError, RuntimeError) as exc:
+        code = 409 if isinstance(exc, RuntimeError) and "并发修改" in str(exc) else 400
+        raise HTTPException(status_code=code, detail=f"删除步骤并重放管线失败: {exc}") from exc
+    with doc.lock:
+        return {"document": doc.summary()}
 
 
 # --- WebGL2 FP16 Base Overview & 1:1 Multi-Resolution Tile Pyramid ---
@@ -315,31 +335,35 @@ def get_webgl_base_texture(
 ) -> Response:
     """Return little-endian IEEE-754 RGBA16F binary overview buffer for instant WebGL2 shader rendering."""
     doc = _get_doc_or_404(doc_id)
-    try:
-        arr = doc.get_version_data(version)
-    except KeyError as exc:
-        raise HTTPException(status_code=404, detail=str(exc)) from exc
-    mask_arr = workspace.resolve_mask(doc) if (include_mask and version == "current") else None
-    m_rev = doc.mask_revision if mask_arr is not None else 0
-    raw, tw, th = pyramid_cache.get_base_rgba16f(
-        doc.id,
-        doc.revision,
-        version,
-        arr,
-        mask=mask_arr,
-        mask_revision=m_rev,
-        max_dim=max_dim,
-    )
+    with workspace.lock_with_mask(doc):
+        try:
+            arr = doc.get_version_data(version)
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
+        doc_rev = int(doc.revision)
+        mask_arr = workspace.resolve_mask(doc, strict=False) if (include_mask and version == "current") else None
+        m_state = workspace.effective_mask_state(doc) if mask_arr is not None else (0, None, 0)
+        doc_w, doc_h = int(arr.shape[1]), int(arr.shape[0])
+        raw, tw, th = pyramid_cache.get_base_rgba16f(
+            doc.id,
+            doc_rev,
+            version,
+            arr,
+            mask=mask_arr,
+            mask_revision=m_state,
+            max_dim=max_dim,
+        )
+    m_rev_hdr = f"{m_state[0]}:{m_state[1] or ''}:{m_state[2] or 0}" if mask_arr is not None else "0"
     return Response(
         content=raw,
         media_type="application/octet-stream",
         headers={
             "X-Width": str(tw),
             "X-Height": str(th),
-            "X-Doc-Width": str(arr.shape[1]),
-            "X-Doc-Height": str(arr.shape[0]),
-            "X-Revision": str(doc.revision),
-            "X-Mask-Revision": str(m_rev),
+            "X-Doc-Width": str(doc_w),
+            "X-Doc-Height": str(doc_h),
+            "X-Revision": str(doc_rev),
+            "X-Mask-Revision": m_rev_hdr,
             "Cache-Control": "no-store",
         },
     )
@@ -357,18 +381,20 @@ def get_webgl_pyramid_tile(
     """Return little-endian RGBA16F tile (up to 512x512) at pyramid `level` (0 = full 1:1 native pixels)."""
     doc = _get_doc_or_404(doc_id)
     try:
-        arr = doc.get_version_data(version)
-        mask_arr = workspace.resolve_mask(doc) if (include_mask and version == "current") else None
-        raw, tw, th, lw, lh = pyramid_cache.get_tile_rgba16f(
-            doc.id,
-            doc.revision,
-            version,
-            arr,
-            level=level,
-            tx=tx,
-            ty=ty,
-            mask=mask_arr,
-        )
+        with workspace.lock_with_mask(doc):
+            arr = doc.get_version_data(version)
+            doc_rev = int(doc.revision)
+            mask_arr = workspace.resolve_mask(doc, strict=False) if (include_mask and version == "current") else None
+            raw, tw, th, lw, lh = pyramid_cache.get_tile_rgba16f(
+                doc.id,
+                doc_rev,
+                version,
+                arr,
+                level=level,
+                tx=tx,
+                ty=ty,
+                mask=mask_arr,
+            )
     except (KeyError, ValueError) as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
@@ -380,7 +406,7 @@ def get_webgl_pyramid_tile(
             "X-Tile-Height": str(th),
             "X-Level-Width": str(lw),
             "X-Level-Height": str(lh),
-            "X-Revision": str(doc.revision),
+            "X-Revision": str(doc_rev),
             "Cache-Control": "no-store",
         },
     )
@@ -457,32 +483,49 @@ def batch_export_snapshots(doc_id: str, req: SnapshotBatchExportRequest) -> Resp
     """Export selected (or all) virtual snapshot branches into a single ZIP bundle."""
     doc = _get_doc_or_404(doc_id)
     wanted = set(req.snapshot_ids) if req.snapshot_ids else None
-    targets = [s for s in doc.snapshots if wanted is None or s.id in wanted]
-    if not targets:
-        raise HTTPException(status_code=400, detail="没有匹配的可导出快照分支")
+    with doc.lock:
+        targets = [
+            (
+                str(s.name),
+                s.entry.data.copy(),
+                replace_image_wcs(doc.header, s.entry.wcs),
+                bool(s.stf_enabled),
+                {k: list(v) for k, v in (s.stf_params or {}).items()},
+            )
+            for s in doc.snapshots
+            if wanted is None or s.id in wanted
+        ]
+        if not targets:
+            raise HTTPException(status_code=400, detail="没有匹配的可导出快照分支")
+        base = doc.name.rsplit(".", 1)[0].replace("/", "_").replace("\\", "_")
+        current_snap = (
+            doc.data.copy(),
+            dict(doc.header),
+            bool(req.apply_stf and doc.stf_enabled),
+            {k: list(v) for k, v in (doc.stf_params or {}).items()},
+        ) if req.include_current else None
 
-    base = doc.name.rsplit(".", 1)[0]
-    base = base.replace("/", "_").replace("\\", "_")
     zip_buf = io.BytesIO()
     with zipfile.ZipFile(zip_buf, mode="w", compression=zipfile.ZIP_DEFLATED) as zf:
-        for idx, snap in enumerate(targets, start=1):
+        for idx, (s_name, s_data, s_hdr, s_stf_en, s_stf_p) in enumerate(targets, start=1):
             raw, _, ext = export_image_bytes(
-                snap.entry.data,
-                replace_image_wcs(doc.header, snap.entry.wcs),
+                s_data,
+                s_hdr,
                 fmt=req.fmt,
-                stf_enabled=req.apply_stf and snap.stf_enabled,
-                stf_params=snap.stf_params,
+                stf_enabled=req.apply_stf and s_stf_en,
+                stf_params=s_stf_p,
                 icc_profile=req.icc_profile,
             )
-            safe_s = "".join(ch if ch.isalnum() or ch in ("-", "_") else "_" for ch in snap.name).strip("_") or f"v{idx}"
+            safe_s = "".join(ch if ch.isalnum() or ch in ("-", "_") else "_" for ch in s_name).strip("_") or f"v{idx}"
             zf.writestr(f"{base}_{idx:02d}_{safe_s}.{ext}", raw)
-        if req.include_current:
+        if current_snap is not None:
+            c_data, c_hdr, c_stf_en, c_stf_p = current_snap
             raw_c, _, ext_c = export_image_bytes(
-                doc.data,
-                doc.header,
+                c_data,
+                c_hdr,
                 fmt=req.fmt,
-                stf_enabled=req.apply_stf and doc.stf_enabled,
-                stf_params=doc.stf_params,
+                stf_enabled=c_stf_en,
+                stf_params=c_stf_p,
                 icc_profile=req.icc_profile,
             )
             zf.writestr(f"{base}_current.{ext_c}", raw_c)
@@ -503,24 +546,25 @@ def get_preview(
     max_dim: int = Query(default=1600, ge=64, le=4096),
 ) -> Response:
     doc = _get_doc_or_404(doc_id)
-    try:
-        arr = doc.get_version_data(version)
-    except KeyError as exc:
-        raise HTTPException(status_code=404, detail=str(exc)) from exc
+    with workspace.lock_with_mask(doc):
+        try:
+            arr = doc.get_version_data(version).copy()
+        except KeyError as exc:
+            raise HTTPException(status_code=404, detail=str(exc)) from exc
 
-    if version.startswith("snap:"):
-        snap = doc.get_snapshot(version.split(":", 1)[1])
-        use_stf = snap.stf_enabled if stf is None else bool(stf)
-        stf_params = snap.stf_params
-    else:
-        use_stf = doc.stf_enabled if stf is None else bool(stf)
-        stf_params = (
-            compute_auto_stf(arr, linked=doc.stf_linked)
-            if version != "current" and use_stf
-            else doc.stf_params
-        )
-    show_m = (doc.mask_show_overlay if show_mask is None else bool(show_mask)) and (version == "current")
-    mask_arr = workspace.resolve_mask(doc) if show_m else None
+        if version.startswith("snap:"):
+            snap = doc.get_snapshot(version.split(":", 1)[1])
+            use_stf = snap.stf_enabled if stf is None else bool(stf)
+            stf_params = {k: list(v) for k, v in (snap.stf_params or {}).items()}
+        else:
+            use_stf = doc.stf_enabled if stf is None else bool(stf)
+            stf_params = (
+                compute_auto_stf(arr, linked=doc.stf_linked)
+                if version != "current" and use_stf
+                else {k: list(v) for k, v in (doc.stf_params or {}).items()}
+            )
+        show_m = (doc.mask_show_overlay if show_mask is None else bool(show_mask)) and (version == "current")
+        mask_arr = workspace.resolve_mask(doc, strict=False) if show_m else None
     png_bytes = render_preview_png(
         arr,
         stf_enabled=use_stf,
@@ -559,12 +603,13 @@ def probe_pixel(doc_id: str, x: int = Query(...), y: int = Query(...)) -> dict[s
             "linear": [round(val, 6)],
             "adu16": [int(round(val * 65535))],
         }
-    vals = [round(float(px[c]), 6) for c in range(3)]
+    n_ch = int(doc.channels)
+    vals = [round(float(px[c]), 6) for c in range(n_ch)]
     return {
         "in_bounds": True,
         "x": x,
         "y": y,
-        "channels": 3,
+        "channels": n_ch,
         "linear": vals,
         "adu16": [int(round(v * 65535)) for v in vals],
     }
@@ -573,36 +618,50 @@ def probe_pixel(doc_id: str, x: int = Query(...), y: int = Query(...)) -> dict[s
 @router.post("/{doc_id}/stf")
 def update_stf(doc_id: str, body: STFUpdateRequest) -> dict[str, Any]:
     doc = _get_doc_or_404(doc_id)
-    if body.enabled is not None:
-        doc.stf_enabled = body.enabled
-    if body.linked is not None:
-        doc.stf_linked = body.linked
-    if body.stf_params is not None:
-        doc.stf_params = body.stf_params
-    if body.auto or (body.linked is not None and body.stf_params is None):
-        doc.stf_params = compute_auto_stf(
-            doc.data,
-            linked=doc.stf_linked,
-            shadows_clipping=body.shadows_clipping,
-            target_bg=body.target_bg,
-        )
-    return {"document": doc.summary()}
+    with doc.lock:
+        if body.enabled is not None:
+            doc.stf_enabled = body.enabled
+        if body.linked is not None:
+            doc.stf_linked = body.linked
+        if body.stf_params is not None:
+            doc.stf_params = body.stf_params
+        if body.auto or (body.linked is not None and body.stf_params is None):
+            doc.stf_params = compute_auto_stf(
+                doc.data,
+                linked=doc.stf_linked,
+                shadows_clipping=body.shadows_clipping,
+                target_bg=body.target_bg,
+            )
+        doc.stf_revision += 1
+        return {"document": doc.summary()}
 
 
 @router.post("/{doc_id}/stf/apply")
 def bake_stf(doc_id: str) -> dict[str, Any]:
     doc = _get_doc_or_404(doc_id)
-    stretched = apply_stf_params(doc.data, doc.stf_params)
-    workspace.apply_with_mask(
-        doc,
-        "固化 STF 拉伸",
-        {"stf_params": doc.stf_params},
-        stretched,
-        op="stf_bake",
-    )
-    doc.stf_enabled = False
-    doc.refresh_auto_stf()
-    return {"document": doc.summary()}
+    with workspace.lock_with_mask(doc):
+        inp = doc.data.copy()
+        stf_p = {k: list(v) for k, v in (doc.stf_params or {}).items()}
+        base_rev = doc.revision
+        base_stf_rev = doc.stf_revision
+        base_mask = workspace.effective_mask_state(doc)
+    stretched = apply_stf_params(inp, stf_p)
+    with workspace.lock_with_mask(doc):
+        if doc.stf_revision != base_stf_rev:
+            raise HTTPException(status_code=409, detail="STF 拉伸参数在固化期间被并发修改，已中止覆盖提交")
+        workspace.apply_with_mask(
+            doc,
+            "固化 STF 拉伸",
+            {"stf_params": stf_p},
+            stretched,
+            op="stf_bake",
+            expected_revision=base_rev,
+            expected_mask_state=base_mask,
+        )
+        doc.stf_enabled = False
+        doc.stf_revision += 1
+        doc.refresh_auto_stf()
+        return {"document": doc.summary()}
 
 
 @router.get("/{doc_id}/export")
@@ -613,19 +672,25 @@ def export_document(
     icc_profile: str = Query(default="srgb"),
 ) -> Response:
     doc = _get_doc_or_404(doc_id)
+    with doc.lock:
+        snap_data = doc.data.copy()
+        snap_hdr = dict(doc.header)
+        stf_en = bool(apply_stf and doc.stf_enabled)
+        stf_p = {k: list(v) for k, v in (doc.stf_params or {}).items()}
+        snap_name = doc.name
     try:
         raw, media_type, ext = export_image_bytes(
-            doc.data,
-            doc.header,
+            snap_data,
+            snap_hdr,
             fmt=fmt,
-            stf_enabled=apply_stf and doc.stf_enabled,
-            stf_params=doc.stf_params,
+            stf_enabled=stf_en,
+            stf_params=stf_p,
             icc_profile=icc_profile,
         )
     except Exception as exc:
         raise HTTPException(status_code=400, detail=f"导出失败: {exc}") from exc
 
-    base = doc.name.rsplit(".", 1)[0]
+    base = snap_name.rsplit(".", 1)[0]
     headers = attachment_headers(f"{base}_astrolab.{ext}")
     return Response(content=raw, media_type=media_type, headers=headers)
 
@@ -643,14 +708,32 @@ def get_document_header(doc_id: str) -> dict[str, Any]:
 
 @router.post("/{doc_id}/header")
 def update_document_header(doc_id: str, req: HeaderEditRequest) -> dict[str, Any]:
+    from backend.engine.image_wcs import _is_active_lookup_card
+
     doc = _get_doc_or_404(doc_id)
-    for k in req.delete_keys:
-        doc.header.pop(str(k).strip().upper(), None)
-    for k, v in req.set_keys.items():
-        key = str(k).strip().upper()[:8]
-        if key:
-            doc.header[key] = str(v)[:68]
-    return {"document": doc.summary(), "header": dict(doc.header)}
+    with doc.lock:
+        prev_header = dict(doc.header)
+        next_header = dict(prev_header)
+        for k in req.delete_keys:
+            next_header.pop(str(k).strip().upper(), None)
+        for k, v in req.set_keys.items():
+            key = str(k).strip().upper()[:8]
+            if key:
+                next_header[key] = str(v)[:68]
+        # Auto-drop synthetic _WCS_AUX_HDU_HASH once all active physical lookup cards (incl. AXISCORR) & -TAB axes have been removed (R30-P0-02, R31-P0-02)
+        if "_WCS_AUX_HDU_HASH" in next_header and not (
+            any(_is_active_lookup_card(str(k), v) for k, v in next_header.items())
+            or any("-TAB" in str(v).upper() for k, v in next_header.items() if str(k).upper().startswith("CTYPE"))
+        ):
+            next_header.pop("_WCS_AUX_HDU_HASH", None)
+        doc.header = next_header
+        try:
+            doc.capture_current_wcs()
+        except Exception:
+            doc.header = prev_header
+            raise
+        doc._bump_revision()
+        return {"document": doc.summary(), "header": dict(doc.header)}
 
 
 class LocalPathRequest(BaseModel):

@@ -857,3 +857,67 @@ runStackingDemo: (params = {})
 ```
 
 [Source](../../../../../frontend/js/api.js#L790-L801)
+
+## `aiBlindTestCatalog`
+
+```javascript
+aiBlindTestCatalog: ()
+```
+
+[Source](../../../../../frontend/js/api.js#L803)
+
+## `aiBlindTestImportRef`
+
+```javascript
+aiBlindTestImportRef: (file, label = "", sourceDocId = "")
+```
+
+[Source](../../../../../frontend/js/api.js#L805-L811)
+
+## `aiBlindTestCreate`
+
+```javascript
+aiBlindTestCreate: (payload)
+```
+
+[Source](../../../../../frontend/js/api.js#L813-L818)
+
+## `aiBlindTestDelete`
+
+```javascript
+aiBlindTestDelete: (sessionId)
+```
+
+[Source](../../../../../frontend/js/api.js#L820-L821)
+
+## `aiBlindTestImageUrl`
+
+```javascript
+aiBlindTestImageUrl: (sessionId, view, params = {})
+```
+
+[Source](../../../../../frontend/js/api.js#L823-L832)
+
+## `aiBlindTestVote`
+
+```javascript
+aiBlindTestVote: (sessionId, payload)
+```
+
+[Source](../../../../../frontend/js/api.js#L834-L839)
+
+## `aiBlindTestExportCase`
+
+```javascript
+aiBlindTestExportCase: (sessionId, payload)
+```
+
+[Source](../../../../../frontend/js/api.js#L841-L846)
+
+## `aiBlindTestSummary`
+
+```javascript
+aiBlindTestSummary: ()
+```
+
+[Source](../../../../../frontend/js/api.js#L848)

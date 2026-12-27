@@ -5,7 +5,7 @@ from __future__ import annotations
 import base64
 from typing import Any
 
-from fastapi import APIRouter
+from fastapi import APIRouter, HTTPException
 from pydantic import BaseModel, Field
 
 from backend.engine.ai_onnx import discover_external_ai_manifests, register_external_ai_manifest
@@ -54,8 +54,9 @@ class ExternalAIManifestRequest(BaseModel):
 @router.post("/bxt-radial")
 def run_bxt_radial_endpoint(req: BXTRadialRequest) -> dict[str, Any]:
     doc = workspace.get_doc(req.doc_id)
+    inp, base_rev, base_mask = workspace.snapshot_for_mutation(doc)
     out, meta = bxt_radial_continuous_deconvolution(
-        doc.data,
+        inp,
         correct_only=req.correct_only,
         sharpen_stars=req.sharpen_stars,
         adjust_halos=req.adjust_halos,
@@ -65,7 +66,10 @@ def run_bxt_radial_endpoint(req: BXTRadialRequest) -> dict[str, Any]:
         iterations=req.iterations,
         align_channels=req.align_channels,
     )
-    workspace.apply_with_mask(doc, "BXT-Lite 连续极坐标复原", req.model_dump(), out, op="bxt_radial")
+    workspace.apply_with_mask(
+        doc, "BXT-Lite 连续极坐标复原", req.model_dump(), out, op="bxt_radial",
+        expected_revision=base_rev, expected_mask_state=base_mask,
+    )
     return {"document": doc.summary(), "bxt_meta": meta}
 
 
@@ -84,8 +88,9 @@ def get_fft_spectrum_preview(doc_id: str, max_dim: int = 512) -> dict[str, Any]:
 @router.post("/fft/notch")
 def apply_fft_interactive_notch_endpoint(req: FFTInteractiveNotchRequest) -> dict[str, Any]:
     doc = workspace.get_doc(req.doc_id)
+    inp, base_rev, base_mask = workspace.snapshot_for_mutation(doc)
     out, meta = fft_notch_filter(
-        doc.data,
+        inp,
         auto_detect=req.auto_detect,
         threshold_sigma=req.threshold_sigma,
         notch_radius=req.notch_radius,
@@ -93,7 +98,10 @@ def apply_fft_interactive_notch_endpoint(req: FFTInteractiveNotchRequest) -> dic
         strength=req.strength,
         custom_notches=req.custom_notches,
     )
-    workspace.apply_with_mask(doc, "FFT 频域交互陷波", req.model_dump(), out, op="fft_notch")
+    workspace.apply_with_mask(
+        doc, "FFT 频域交互陷波", req.model_dump(), out, op="fft_notch",
+        expected_revision=base_rev, expected_mask_state=base_mask,
+    )
     return {"document": doc.summary(), "fft_meta": meta}
 
 
@@ -104,5 +112,8 @@ def list_external_ai_manifests() -> dict[str, Any]:
 
 @router.post("/ai/manifests/register")
 def register_external_ai_manifest_endpoint(req: ExternalAIManifestRequest) -> dict[str, Any]:
-    spec = register_external_ai_manifest(req.model_dump())
+    try:
+        spec = register_external_ai_manifest(req.model_dump())
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
     return {"registered": spec}

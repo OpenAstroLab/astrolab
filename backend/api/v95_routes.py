@@ -293,11 +293,14 @@ def run_nightscape_composite(req: NightscapeCompositeRequest) -> dict[str, Any]:
 
 @router.post("/palette/mix")
 def run_dynamic_palette_mix(req: DynamicPaletteRequest) -> dict[str, Any]:
+    target_base_rev: int | None = None
+    target_base_mask: tuple[int, str | None, int | None] | None = None
     if req.doc_id:
         doc = workspace.get_doc(req.doc_id)
-        if doc.channels < 3:
+        inp, target_base_rev, target_base_mask = workspace.snapshot_for_mutation(doc)
+        if inp.ndim != 3 or inp.shape[2] < 3:
             raise HTTPException(status_code=400, detail="单文档动态调色板需要 RGB 三通道窄带图像")
-        sii, ha, oiii = doc.data[..., 0], doc.data[..., 1], doc.data[..., 2]
+        sii, ha, oiii = inp[..., 0], inp[..., 1], inp[..., 2]
         target_doc = doc
     elif req.sii_doc_id and req.ha_doc_id and req.oiii_doc_id:
         s_doc = workspace.get_doc(req.sii_doc_id)
@@ -323,7 +326,15 @@ def run_dynamic_palette_mix(req: DynamicPaletteRequest) -> dict[str, Any]:
         highlight_compress=req.highlight_compress,
     )
     if target_doc is not None and req.commit:
-        workspace.apply_with_mask(target_doc, f"DynamicPalette ({req.mode.upper()})", req.model_dump(), mixed, op="dynamic_palette")
+        workspace.apply_with_mask(
+            target_doc,
+            f"DynamicPalette ({req.mode.upper()})",
+            req.model_dump(),
+            mixed,
+            op="dynamic_palette",
+            expected_revision=target_base_rev,
+            expected_mask_state=target_base_mask,
+        )
         return {"document": target_doc.summary(), "palette_info": meta}
     new_doc = workspace.create_document(f"Narrowband_{req.mode.upper()}.fits", mixed, stf_enabled=False)
     return {"document": new_doc.summary(), "palette_info": meta}

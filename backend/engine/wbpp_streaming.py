@@ -77,6 +77,12 @@ def integrate_frames_streaming(
     progress_range: tuple[float, float] | None = (0.05, 0.95),
 ) -> tuple[np.ndarray, dict[str, Any]]:
     """Execute row-strip streaming integration across arbitrary frame counts with bounded Peak RSS."""
+    try:
+        from backend.engine.ai_onnx import release_ai_inference_sessions
+
+        release_ai_inference_sessions()
+    except Exception:
+        pass
     release_os_heap_arenas()
     rss_start_gb = get_process_rss_mb() / 1024.0
     rss_peak_gb = rss_start_gb

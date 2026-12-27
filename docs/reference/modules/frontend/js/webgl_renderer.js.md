@@ -32,7 +32,7 @@ compile = (type, src)
 resize(cssWidth, cssHeight, dpr = 1)
 ```
 
-[Source](../../../../../frontend/js/webgl_renderer.js#L214-L225) · [Call site in test_v45.py](../../../../../backend/tests/test_v45.py#L105)
+[Source](../../../../../frontend/js/webgl_renderer.js#L214-L225) · [Call site in test_openastroai_plugin.py](../../../../../backend/tests/test_openastroai_plugin.py#L2699) · [Call site in test_v45.py](../../../../../backend/tests/test_v45.py#L105)
 
 ## `WebGL2PyramidRenderer.clearDocCaches`
 
@@ -50,13 +50,21 @@ _createRgba16fTexture(u16, width, height, nearest = false)
 
 [Source](../../../../../frontend/js/webgl_renderer.js#L244-L256)
 
+## `WebGL2PyramidRenderer._maskCacheKey`
+
+```javascript
+_maskCacheKey(doc, version)
+```
+
+[Source](../../../../../frontend/js/webgl_renderer.js#L258-L261)
+
 ## `WebGL2PyramidRenderer.ensureVersionBase`
 
 ```javascript
 async ensureVersionBase(doc, version = "current")
 ```
 
-[Source](../../../../../frontend/js/webgl_renderer.js#L258-L304)
+[Source](../../../../../frontend/js/webgl_renderer.js#L263-L309)
 
 ## `WebGL2PyramidRenderer.hasReadyBase`
 
@@ -64,7 +72,7 @@ async ensureVersionBase(doc, version = "current")
 hasReadyBase(doc, version = "current")
 ```
 
-[Source](../../../../../frontend/js/webgl_renderer.js#L306-L311)
+[Source](../../../../../frontend/js/webgl_renderer.js#L311-L316)
 
 ## `WebGL2PyramidRenderer._choosePyramidLevel`
 
@@ -72,7 +80,7 @@ hasReadyBase(doc, version = "current")
 _choosePyramidLevel(meta, scale)
 ```
 
-[Source](../../../../../frontend/js/webgl_renderer.js#L313-L325)
+[Source](../../../../../frontend/js/webgl_renderer.js#L318-L330)
 
 ## `WebGL2PyramidRenderer._requestTile`
 
@@ -80,7 +88,7 @@ _choosePyramidLevel(meta, scale)
 _requestTile(doc, version, level, tx, ty)
 ```
 
-[Source](../../../../../frontend/js/webgl_renderer.js#L327-L358)
+[Source](../../../../../frontend/js/webgl_renderer.js#L332-L363)
 
 ## `WebGL2PyramidRenderer._setShaderUniforms`
 
@@ -88,7 +96,7 @@ _requestTile(doc, version, level, tx, ty)
 _setShaderUniforms(stfEnabled, stfParams, showMask, customAdjust = null)
 ```
 
-[Source](../../../../../frontend/js/webgl_renderer.js#L360-L377)
+[Source](../../../../../frontend/js/webgl_renderer.js#L365-L382)
 
 ## `WebGL2PyramidRenderer._drawVersionPass`
 
@@ -96,7 +104,7 @@ _setShaderUniforms(stfEnabled, stfParams, showMask, customAdjust = null)
 _drawVersionPass(doc, version, offsetX, offsetY, scale, clipBoxCss, stfOverride = null, showMask = false)
 ```
 
-[Source](../../../../../frontend/js/webgl_renderer.js#L379-L465)
+[Source](../../../../../frontend/js/webgl_renderer.js#L384-L470)
 
 ## `WebGL2PyramidRenderer.renderScene`
 
@@ -104,4 +112,4 @@ _drawVersionPass(doc, version, offsetX, offsetY, scale, clipBoxCss, stfOverride 
 renderScene({ doc, offsetX, offsetY, scale, splitMode = false, splitPos = 0.5, blinkActive = false, compareVersion = "previous", sideBySideSnapId = null, })
 ```
 
-[Source](../../../../../frontend/js/webgl_renderer.js#L467-L589)
+[Source](../../../../../frontend/js/webgl_renderer.js#L472-L594)

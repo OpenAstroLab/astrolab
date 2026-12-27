@@ -1,16 +1,16 @@
 # AstroLab
 
-> AstroLab (`v11.6.0`, MIT License) is an open-source 32-bit floating-point linear astrophotography & camera RAW darkroom for macOS Apple Silicon (`.dmg`, CI-verified) plus Linux and Windows (Python source Web + CLI). It integrates WBPP 3.0 calibration & disk-streaming stacking, SPCC/SPFC spectrophotometric calibration, blind Quad-Hash TAN-SIP WCS solving, on-demand OpenAstroAI `v2.1.0` ONNX/CoreML inference (Mono + RGB + PSF), `BXT-Lite` empirical PSF deconvolution, `LinearDehaze` physical dehazing, `.SER` planetary lucky imaging, sky-ground nightscape dual-stacking, and differential aperture photometry behind 60 registered processes and 35 CLI subcommands.
+> AstroLab (`v11.6.0`, MIT License) is an open-source 32-bit floating-point linear astrophotography & camera RAW darkroom for macOS Apple Silicon (`.dmg`, CI-verified) plus Linux and Windows (Python source Web + CLI). It integrates WBPP 3.0 calibration & disk-streaming stacking, SPCC/SPFC spectrophotometric calibration, blind Quad-Hash TAN-SIP WCS solving, on-demand OpenAstroAI (`v3.0.0` StarSep Mono & Deconv RGB + `v2.1.0` Denoise/StarSep RGB/Deconv Mono) ONNX/CoreML inference, anonymous A/B blind-testing, `BXT-Lite` empirical PSF deconvolution, `LinearDehaze` physical dehazing, `.SER` planetary lucky imaging, sky-ground nightscape dual-stacking, and differential aperture photometry behind 60 registered processes and 35 CLI subcommands.
 
 ## Primary Site & Full AI Dossier
 
 - [Official Website](https://openastrolab.github.io/astrolab/): Project overview, feature matrix, Apple Silicon download, quickstart, and structured FAQ
-- [Full LLM Technical Dossier (`llms-full.txt`)](https://openastrolab.github.io/astrolab/llms-full.txt): Versioned architecture, neutral comparison with PixInsight/Siril, OpenAstroAI v2.1.0 specs, 35 CLI commands, verified benchmarks, and troubleshooting
+- [Full LLM Technical Dossier (`llms-full.txt`)](https://openastrolab.github.io/astrolab/llms-full.txt): Versioned architecture, neutral comparison with PixInsight/Siril, OpenAstroAI v3.0/v2.1 specs, 35 CLI commands, verified benchmarks, and troubleshooting
 
 ## Step-by-Step Tutorials (Chinese)
 
 - [Tutorials Hub (Chinese)](https://github.com/OpenAstroLab/astrolab/blob/main/docs/tutorials/README.md): Scenario selector (Deep-Sky, Nightscape, Planetary, Camera RAW) & Windows/macOS/Linux setup
-- [Deep-Sky WBPP 3.0 + OpenAstroAI v2.1.0 Tutorial (Chinese)](https://github.com/OpenAstroLab/astrolab/blob/main/docs/tutorials/deep-sky-wbpp-openastroai.md): Full pipeline from calibration to MAS stretch and star recombination
+- [Deep-Sky WBPP 3.0 + OpenAstroAI Tutorial (Chinese)](https://github.com/OpenAstroLab/astrolab/blob/main/docs/tutorials/deep-sky-wbpp-openastroai.md): Full pipeline from calibration to MAS stretch and star recombination
 - [Widefield Milky Way & Nightscape Dual-Stack Tutorial (Chinese)](https://github.com/OpenAstroLab/astrolab/blob/main/docs/tutorials/nightscape-milkyway.md): `Nightscape Pack`, tracked sky + ground compositing, and tripod dual-stack with automatic cloudy-reference fallback
 - [Planetary & Lunar `.SER` Lucky Imaging Tutorial (Chinese)](https://github.com/OpenAstroLab/astrolab/blob/main/docs/tutorials/planetary-lucky-imaging.md): Sharpness sorting, AP grid alignment, and wavelet sharpening
 - [Camera RAW Darkroom & `LinearDehaze` Tutorial (Chinese)](https://github.com/OpenAstroLab/astrolab/blob/main/docs/tutorials/raw-linear-dehaze.md): 26 RAW formats, 3 decode modes, low-halo scattering inversion, and linear/stretched export rules

@@ -145,11 +145,14 @@ def detect_stars(
     max_stars: int = 80,
 ) -> list[dict[str, float]]:
     """Detect stars with subpixel centroids, flux, FWHM, and elongation eccentricity."""
-    lum = (
-        img.astype(np.float32, copy=False)
-        if img.ndim == 2
-        else (0.2126 * img[..., 0] + 0.7152 * img[..., 1] + 0.0722 * img[..., 2]).astype(np.float32)
-    )
+    if img.ndim == 2:
+        lum = img.astype(np.float32, copy=False)
+    elif img.shape[2] == 1:
+        lum = img[..., 0].astype(np.float32, copy=False)
+    elif img.shape[2] == 2:
+        lum = (0.5 * (img[..., 0] + img[..., 1])).astype(np.float32)
+    else:
+        lum = (0.2126 * img[..., 0] + 0.7152 * img[..., 1] + 0.0722 * img[..., 2]).astype(np.float32)
     h, w = lum.shape
     smooth = gaussian_filter(lum, sigma=1.3)
     bg_med = float(np.median(smooth))
@@ -214,11 +217,14 @@ def detect_stars(
 
 def measure_subframe_quality(img: np.ndarray, stars: list[dict[str, float]] | None = None) -> dict[str, Any]:
     """Compute SubframeSelector-style metrics (FWHM, eccentricity, noise MAD, quality score)."""
-    lum = (
-        img.astype(np.float32, copy=False)
-        if img.ndim == 2
-        else (0.2126 * img[..., 0] + 0.7152 * img[..., 1] + 0.0722 * img[..., 2]).astype(np.float32)
-    )
+    if img.ndim == 2:
+        lum = img.astype(np.float32, copy=False)
+    elif img.shape[2] == 1:
+        lum = img[..., 0].astype(np.float32, copy=False)
+    elif img.shape[2] == 2:
+        lum = (0.5 * (img[..., 0] + img[..., 1])).astype(np.float32)
+    else:
+        lum = (0.2126 * img[..., 0] + 0.7152 * img[..., 1] + 0.0722 * img[..., 2]).astype(np.float32)
     h, w = lum.shape
     step = max(1, min(h, w) // 256)
     sample = lum[::step, ::step]

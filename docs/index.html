@@ -3,19 +3,19 @@
 <head>
   <meta charset="utf-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <title>AstroLab — 32-bit Linear Astrophotography, OpenAstroAI v2.1 &amp; RAW Darkroom</title>
-  <meta name="description" content="Open-source MIT 32-bit linear astrophotography studio &amp; camera RAW darkroom for Apple Silicon macOS, Linux, and Windows: WBPP 3.0, OpenAstroAI v2.1.0 ONNX/CoreML, blind WCS, nightscape dual-stack, and .SER lucky imaging.">
+  <title>AstroLab — 32-bit Linear Astrophotography, OpenAstroAI (v3.0/v2.1) &amp; RAW Darkroom</title>
+  <meta name="description" content="Open-source MIT 32-bit linear astrophotography studio &amp; camera RAW darkroom for Apple Silicon macOS, Linux, and Windows: WBPP 3.0, OpenAstroAI (v3.0/v2.1 matrix) ONNX/CoreML, blind WCS, nightscape dual-stack, and .SER lucky imaging.">
   <meta name="keywords" content="AstroLab, astrophotography, 32-bit linear, WBPP, OpenAstroAI, ONNX, CoreML, Apple Silicon, macOS, PixInsight alternative, Siril, LinearDehaze, blind plate solving, WCS, lucky imaging, nightscape dual-stack, FITS, XISF, camera RAW">
   <link rel="canonical" href="https://openastrolab.github.io/astrolab/">
   <meta property="og:type" content="website">
   <meta property="og:site_name" content="AstroLab">
   <meta property="og:title" content="AstroLab v11.6.0 — 32-bit Linear Astrophotography &amp; RAW Darkroom">
-  <meta property="og:description" content="MIT open-source 32-bit floating-point linear astrophotography workbench with WBPP 3.0, OpenAstroAI v2.1.0 local ONNX/CoreML, blind WCS, LinearDehaze, nightscape dual-stack &amp; .SER lucky imaging.">
+  <meta property="og:description" content="MIT open-source 32-bit floating-point linear astrophotography workbench with WBPP 3.0, OpenAstroAI (v3.0/v2.1) local ONNX/CoreML, blind WCS, LinearDehaze, nightscape dual-stack &amp; .SER lucky imaging.">
   <meta property="og:url" content="https://openastrolab.github.io/astrolab/">
   <meta property="og:image" content="https://openastrolab.github.io/astrolab/images/astrolab_darkroom_ui.png">
   <meta name="twitter:card" content="summary_large_image">
   <meta name="twitter:title" content="AstroLab v11.6.0 — 32-bit Linear Astrophotography &amp; RAW Darkroom">
-  <meta name="twitter:description" content="MIT open-source 32-bit linear astrophotography studio for macOS Apple Silicon, Linux &amp; Windows: WBPP 3.0, OpenAstroAI v2.1.0, LinearDehaze, blind WCS &amp; .SER lucky imaging.">
+  <meta name="twitter:description" content="MIT open-source 32-bit linear astrophotography studio for macOS Apple Silicon, Linux &amp; Windows: WBPP 3.0, OpenAstroAI (v3.0/v2.1), LinearDehaze, blind WCS &amp; .SER lucky imaging.">
   <meta name="twitter:image" content="https://openastrolab.github.io/astrolab/images/astrolab_darkroom_ui.png">
   <script type="application/ld+json">
   {
@@ -32,7 +32,7 @@
         "downloadUrl": "https://github.com/OpenAstroLab/astrolab/releases",
         "codeRepository": "https://github.com/OpenAstroLab/astrolab",
         "screenshot": "https://openastrolab.github.io/astrolab/images/astrolab_darkroom_ui.png",
-        "description": "Open-source 32-bit floating-point linear astrophotography workbench and camera RAW darkroom with WBPP 3.0, OpenAstroAI v2.1.0 ONNX/CoreML, blind WCS solving, LinearDehaze, nightscape dual-stack, and .SER lucky imaging.",
+        "description": "Open-source 32-bit floating-point linear astrophotography workbench and camera RAW darkroom with WBPP 3.0, OpenAstroAI (v3.0/v2.1 matrix) ONNX/CoreML, blind WCS solving, LinearDehaze, nightscape dual-stack, and .SER lucky imaging.",
         "offers": {
           "@type": "Offer",
           "price": "0",
@@ -40,7 +40,7 @@
         },
         "featureList": [
           "WBPP 3.0 multi-night calibration & disk-streaming stacking",
-          "OpenAstroAI v2.1.0 local ONNX/CoreML inference (Mono + RGB Denoise, StarSep, Deconv with PSF map)",
+          "OpenAstroAI (v3.0/v2.1 matrix) local ONNX/CoreML inference (v3.0 StarSep Mono & Deconv RGB with PSF map; v2.1 Denoise, StarSep RGB & Deconv Mono)",
           "LinearDehaze low-halo 32-bit physical scattering inversion for 26 RAW formats",
           "Blind Quad-Hash TAN-SIP astrometry & SPCC/SPFC spectrophotometric calibration",
           "Sky-ground nightscape composite & tripod dual-stack with automatic cloudy-reference fallback",
@@ -61,10 +61,10 @@
           },
           {
             "@type": "Question",
-            "name": "Which OpenAstroAI v2.1.0 models does AstroLab support?",
+            "name": "Which OpenAstroAI models does AstroLab support?",
             "acceptedAnswer": {
               "@type": "Answer",
-              "text": "AstroLab integrates five OpenAstroAI v2.1.0 FP32 ONNX weights downloaded on demand: Denoise (openastroai_denoise_v1), Mono & RGB StarSep (openastroai_starsep_v1, openastroai_starsep_rgb_v2), and Mono & RGB Deconv with automatic 2D PSF map (openastroai_deconv_v1, openastroai_deconv_rgb_v2), plus SHA-256 mismatch detection and pre-stretch/low-SNR damping guardrails."
+              "text": "AstroLab integrates five pinned OpenAstroAI FP32 ONNX weights downloaded on demand with SHA-256 verification: v3.0.0 StarSep Mono (openastroai_starsep_v1) and Deconv RGB+PSF (openastroai_deconv_rgb_v2 with Correct-Only coma adapter and co_gate guard), alongside v2.1.0 two-control photometric Denoise (openastroai_denoise_v1), StarSep RGB (openastroai_starsep_rgb_v2), and Deconv Mono+PSF (openastroai_deconv_v1)."
             }
           },
           {
@@ -270,9 +270,9 @@
   <main id="top" class="wrap">
     <section class="hero">
       <span class="pill">MIT Open Source · Apple Silicon macOS (CI-verified) &amp; Linux / Windows Source · 32-bit Linear Pipeline</span>
-      <h1>32-bit Linear Astrophotography,<br>OpenAstroAI v2.1 &amp; Camera RAW Darkroom</h1>
+      <h1>32-bit Linear Astrophotography,<br>OpenAstroAI (v3.0/v2.1) &amp; Camera RAW Darkroom</h1>
       <p class="lead">
-        全流程 32-bit 浮点线性天文摄影后期与相机 RAW 暗房工作台：集成 WBPP 3.0 流式校准叠加、OpenAstroAI v2.1.0 本地 ONNX/CoreML（Mono + RGB + PSF）、盲解天体测量、LinearDehaze 物理去雾、银河星野双栈、行星 <code>.SER</code> 幸运成像与 GPU 加速 WebGL2 <code>RGBA16F</code> 实时预览。<br>
+        全流程 32-bit 浮点线性天文摄影后期与相机 RAW 暗房工作台：集成 WBPP 3.0 流式校准叠加、OpenAstroAI（v3.0/v2.1 精选矩阵）本地 ONNX/CoreML（Mono + RGB + PSF）、匿名 A/B 盲测工作台、盲解天体测量、LinearDehaze 物理去雾、银河星野双栈、行星 <code>.SER</code> 幸运成像与 GPU 加速 WebGL2 <code>RGBA16F</code> 实时预览。<br>
         Unified 60-process registry shared seamlessly between the Darkroom UI and <code>./astrolab</code> CLI.
       </p>
       <div class="cta-row">
@@ -291,7 +291,7 @@
         <div class="metric"><strong>0.963s</strong><span>42MP LinearDehaze (NEON SIMD)</span></div>
         <div class="metric"><strong>0.874 GB</strong><span>Peak RSS on 3×42MP mmap Stack</span></div>
         <div class="metric"><strong>0.107s</strong><span>Standalone App Cold Boot + TIFF</span></div>
-        <div class="metric"><strong>1,140</strong><span>Indexed Functions across 83 Files</span></div>
+        <div class="metric"><strong>1,428</strong><span>Indexed Functions across 87 Files</span></div>
       </div>
     </section>
 
@@ -299,8 +299,8 @@
       <h2 id="features-title">Core Capabilities 核心能力</h2>
       <div class="grid">
         <article class="card">
-          <h3>OpenAstroAI v2.1.0 (ONNX / CoreML)</h3>
-          <p>On-demand host for 5 Mono + RGB FP32 weights (Denoise, StarSep, Deconv with auto 2D <code>psf_map</code>), linked RGB normalization, SHA-256 verification, and low-SNR/pre-stretch guardrails.</p>
+          <h3>OpenAstroAI (v3.0/v2.1 Matrix · ONNX / CoreML)</h3>
+          <p>On-demand host for 5 SHA-256 verified FP32 ONNX weights (<code>v3.0.0</code> StarSep Mono &amp; Deconv RGB with auto 2D <code>psf_map</code>; <code>v2.1.0</code> two-control photometric Denoise, StarSep RGB &amp; Deconv Mono), linked RGB normalization, optional CoreML FP16 acceleration, and low-SNR/pre-stretch/<code>co_gate</code> guardrails.</p>
         </article>
         <article class="card">
           <h3>WBPP 3.0 &amp; Blind WCS Astrometry</h3>
@@ -348,7 +348,7 @@ cd astrolab &amp;&amp; python3 -m venv .venv &amp;&amp; .venv/bin/pip install -r
       <div class="grid">
         <div class="card">
           <h3><a href="https://github.com/OpenAstroLab/astrolab/blob/main/docs/tutorials/deep-sky-wbpp-openastroai.md">1. 深空 WBPP + OpenAstroAI 实战教程</a></h3>
-          <p>WBPP 3.0 校准叠加、盲解 SPFC、OpenAstroAI v2.1.0 反卷积/降噪/去星、MAS 拉伸与星点回融全流程。</p>
+          <p>WBPP 3.0 校准叠加、盲解 SPFC、OpenAstroAI (v3.0/v2.1 精选矩阵) 反卷积/降噪/去星、MAS 拉伸与星点回融全流程。</p>
         </div>
         <div class="card">
           <h3><a href="https://github.com/OpenAstroLab/astrolab/blob/main/docs/tutorials/nightscape-milkyway.md">2. 广角银河与星野地景双栈教程</a></h3>
@@ -372,8 +372,8 @@ cd astrolab &amp;&amp; python3 -m venv .venv &amp;&amp; .venv/bin/pip install -r
         <p>AstroLab.app uses free ad-hoc signing. On first launch, Control-click <code>AstroLab.app</code> in Applications and select Open, or run <code>xattr -cr /Applications/AstroLab.app &amp;&amp; open /Applications/AstroLab.app</code> in Terminal.</p>
       </details>
       <details>
-        <summary>Which OpenAstroAI v2.1.0 models does AstroLab support?</summary>
-        <p>AstroLab integrates five OpenAstroAI v2.1.0 FP32 ONNX weights downloaded on demand: Denoise (<code>openastroai_denoise_v1</code>), Mono &amp; RGB StarSep (<code>openastroai_starsep_v1</code>, <code>openastroai_starsep_rgb_v2</code>), and Mono &amp; RGB Deconv with automatic 2D PSF map (<code>openastroai_deconv_v1</code>, <code>openastroai_deconv_rgb_v2</code>), plus SHA-256 mismatch detection and pre-stretch/low-SNR damping guardrails.</p>
+        <summary>Which OpenAstroAI models does AstroLab support?</summary>
+        <p>AstroLab integrates five pinned OpenAstroAI FP32 ONNX weights downloaded on demand with SHA-256 verification: <code>v3.0.0</code> StarSep Mono (<code>openastroai_starsep_v1</code>) and Deconv RGB+PSF (<code>openastroai_deconv_rgb_v2</code> with Correct-Only coma adapter &amp; <code>co_gate</code> guard), alongside <code>v2.1.0</code> two-control photometric Denoise (<code>openastroai_denoise_v1</code>), StarSep RGB (<code>openastroai_starsep_rgb_v2</code>), and Deconv Mono+PSF (<code>openastroai_deconv_v1</code>).</p>
       </details>
       <details>
         <summary>Why run LinearDehaze in 32-bit linear space instead of after gamma stretch?</summary>

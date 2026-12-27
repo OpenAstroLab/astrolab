@@ -56,7 +56,7 @@ def download_job_artifact(job_id: str) -> Response
 def submit_async_job(req: JobSubmitRequest) -> dict[str, Any]
 ```
 
-[Source](../../../../../backend/api/jobs.py#L102-L380)
+[Source](../../../../../backend/api/jobs.py#L102-L433)
 
 ## `submit_async_job._run_proc`
 
@@ -64,7 +64,7 @@ def submit_async_job(req: JobSubmitRequest) -> dict[str, Any]
 def _run_proc(ctx: JobContext) -> dict[str, Any]
 ```
 
-[Source](../../../../../backend/api/jobs.py#L120-L134)
+[Source](../../../../../backend/api/jobs.py#L122-L155)
 
 ## `submit_async_job._run_pipe`
 
@@ -72,7 +72,7 @@ def _run_proc(ctx: JobContext) -> dict[str, Any]
 def _run_pipe(ctx: JobContext) -> dict[str, Any]
 ```
 
-[Source](../../../../../backend/api/jobs.py#L154-L177)
+[Source](../../../../../backend/api/jobs.py#L178-L211)
 
 ## `submit_async_job._run_ai`
 
@@ -80,7 +80,7 @@ def _run_pipe(ctx: JobContext) -> dict[str, Any]
 def _run_ai(ctx: JobContext) -> dict[str, Any]
 ```
 
-[Source](../../../../../backend/api/jobs.py#L192-L236)
+[Source](../../../../../backend/api/jobs.py#L231-L286)
 
 ## `submit_async_job._run_exp`
 
@@ -88,7 +88,7 @@ def _run_ai(ctx: JobContext) -> dict[str, Any]
 def _run_exp(ctx: JobContext) -> dict[str, Any]
 ```
 
-[Source](../../../../../backend/api/jobs.py#L254-L274)
+[Source](../../../../../backend/api/jobs.py#L307-L327)
 
 ## `submit_async_job._run_wbpp_demo`
 
@@ -96,7 +96,7 @@ def _run_exp(ctx: JobContext) -> dict[str, Any]
 def _run_wbpp_demo(ctx: JobContext) -> dict[str, Any]
 ```
 
-[Source](../../../../../backend/api/jobs.py#L282-L322)
+[Source](../../../../../backend/api/jobs.py#L335-L375)
 
 ## `submit_async_job._run_mos_demo`
 
@@ -104,7 +104,7 @@ def _run_wbpp_demo(ctx: JobContext) -> dict[str, Any]
 def _run_mos_demo(ctx: JobContext) -> dict[str, Any]
 ```
 
-[Source](../../../../../backend/api/jobs.py#L330-L351)
+[Source](../../../../../backend/api/jobs.py#L383-L404)
 
 ## `submit_async_job._run_sim`
 
@@ -112,7 +112,7 @@ def _run_mos_demo(ctx: JobContext) -> dict[str, Any]
 def _run_sim(ctx: JobContext) -> dict[str, Any]
 ```
 
-[Source](../../../../../backend/api/jobs.py#L362-L375)
+[Source](../../../../../backend/api/jobs.py#L415-L428)
 
 ## `submit_stacking_upload_job`
 
@@ -120,7 +120,7 @@ def _run_sim(ctx: JobContext) -> dict[str, Any]
 async def submit_stacking_upload_job( lights: list[UploadFile] = File(...), darks: list[UploadFile] | None = File(default=None), flats: list[UploadFile] | None = File(default=None), flat_darks: list[UploadFile] | None = File(default=None), biases: list[UploadFile] | None = File(default=None), debayer_pattern: str = Form(default="NONE"), cfa_drizzle: bool = Form(default=False), drizzle_scale: int = Form(default=1), integration_method: str = Form(default="winsorized_sigma"), sigma_low: float = Form(default=2.8), sigma_high: float = Form(default=2.8), pedestal: float = Form(default=0.0), max_fwhm: float = Form(default=0.0), max_eccentricity: float = Form(default=0.0), do_cosmetic: bool = Form(default=True), do_align: bool = Form(default=True), distortion_correction: bool = Form(default=False), dark_optimization: bool = Form(default=False), do_local_norm: bool = Form(default=False), use_quality_weights: bool = Form(default=True), weight_formula: str | None = Form(default=None), excluded_filenames: str | None = Form(default=None), output_name: str = Form(default="Master_Light.fits"), ) -> dict[str, Any]
 ```
 
-[Source](../../../../../backend/api/jobs.py#L384-L475)
+[Source](../../../../../backend/api/jobs.py#L437-L528)
 
 ## `submit_stacking_upload_job._run_stack`
 
@@ -128,4 +128,4 @@ async def submit_stacking_upload_job( lights: list[UploadFile] = File(...), dark
 def _run_stack(ctx: JobContext) -> dict[str, Any]
 ```
 
-[Source](../../../../../backend/api/jobs.py#L424-L467)
+[Source](../../../../../backend/api/jobs.py#L477-L520)

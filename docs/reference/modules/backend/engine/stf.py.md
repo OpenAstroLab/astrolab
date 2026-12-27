@@ -32,7 +32,7 @@ def compute_auto_stf( data: np.ndarray, linked: bool = True, shadows_clipping: f
 
 > Compute PixInsight-style Auto-STF shadows, midtones, and highlights per channel.
 
-[Source](../../../../../backend/engine/stf.py#L46-L88) · [Call site in process_registry_demo.py](../../../../../examples/process_registry_demo.py#L43) · [Call site in test_all.py](../../../../../backend/tests/test_all.py#L71)
+[Source](../../../../../backend/engine/stf.py#L46-L92) · [Call site in process_registry_demo.py](../../../../../examples/process_registry_demo.py#L43) · [Call site in test_all.py](../../../../../backend/tests/test_all.py#L71)
 
 ## `apply_stf_params`
 
@@ -42,7 +42,7 @@ def apply_stf_params(data: np.ndarray, params: dict[str, list[float]]) -> np.nda
 
 > Apply STF parameters (shadows, midtones, highlights) to mono or RGB image.
 
-[Source](../../../../../backend/engine/stf.py#L91-L111) · [Call site in test_all.py](../../../../../backend/tests/test_all.py#L72) · [Call site in test_v7.py](../../../../../backend/tests/test_v7.py#L137) · [Call site in test_v90.py](../../../../../backend/tests/test_v90.py#L491)
+[Source](../../../../../backend/engine/stf.py#L95-L115) · [Call site in test_all.py](../../../../../backend/tests/test_all.py#L72) · [Call site in test_v7.py](../../../../../backend/tests/test_v7.py#L137) · [Call site in test_v90.py](../../../../../backend/tests/test_v90.py#L491)
 
 ## `inverse_mtf`
 
@@ -52,7 +52,7 @@ def inverse_mtf(m: float, y: np.ndarray | float) -> np.ndarray
 
 > Exact analytic inverse of MTF(m, x): satisfies inverse_mtf(m, mtf(m, x)) == x for m in (0, 1).
 
-[Source](../../../../../backend/engine/stf.py#L114-L116)
+[Source](../../../../../backend/engine/stf.py#L118-L120)
 
 ## `compute_invertible_prestretch_params`
 
@@ -62,7 +62,7 @@ def compute_invertible_prestretch_params( data: np.ndarray, target_bg: float = 0
 
 > Compute lossless zero-clipping MTF pre-stretch parameters (shadows=0, highlights=1).
 
-[Source](../../../../../backend/engine/stf.py#L119-L149) · [Call site in test_v7.py](../../../../../backend/tests/test_v7.py#L136)
+[Source](../../../../../backend/engine/stf.py#L123-L155) · [Call site in test_v7.py](../../../../../backend/tests/test_v7.py#L136)
 
 ## `inverse_stf_params`
 
@@ -72,7 +72,7 @@ def inverse_stf_params(stretched: np.ndarray, params: dict[str, list[float]]) ->
 
 > Invert apply_stf_params back to linear float32 space.
 
-[Source](../../../../../backend/engine/stf.py#L152-L172) · [Call site in test_v7.py](../../../../../backend/tests/test_v7.py#L138)
+[Source](../../../../../backend/engine/stf.py#L158-L178) · [Call site in test_v7.py](../../../../../backend/tests/test_v7.py#L138)
 
 ## `compute_histogram`
 
@@ -82,7 +82,7 @@ def compute_histogram( data: np.ndarray, bins: int = 256, x_min: float = 0.0, x_
 
 > Compute per-channel histogram counts and statistical summary (fast strided sampling on >2MP frames).
 
-[Source](../../../../../backend/engine/stf.py#L175-L211)
+[Source](../../../../../backend/engine/stf.py#L181-L222)
 
 ## `render_preview_png`
 
@@ -92,4 +92,4 @@ def render_preview_png( data: np.ndarray, stf_enabled: bool = True, stf_params: 
 
 > Render an 8-bit PNG preview with optional STF and mask overlay.
 
-[Source](../../../../../backend/engine/stf.py#L214-L253)
+[Source](../../../../../backend/engine/stf.py#L225-L269)

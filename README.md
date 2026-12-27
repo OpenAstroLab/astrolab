@@ -6,12 +6,12 @@
 [![Website](https://img.shields.io/badge/Website-GitHub%20Pages-0ea5e9.svg)](https://openastrolab.github.io/astrolab/)
 [![GitHub Wiki](https://img.shields.io/badge/Wiki-Documentation-8b5cf6.svg)](https://github.com/OpenAstroLab/astrolab/wiki)
 
-[官网主页](https://openastrolab.github.io/astrolab/) · [实战教程 (4 篇)](docs/tutorials/README.md) · [文档总览](docs/Documentation.md) · [GitHub Wiki](https://github.com/OpenAstroLab/astrolab/wiki) · [CLI 示例 (35 命令)](docs/examples/README.md) · [函数 Wiki (1,140 条目)](docs/reference/README.md) · [`llms.txt`](llms.txt)
+[官网主页](https://openastrolab.github.io/astrolab/) · [实战教程 (4 篇)](docs/tutorials/README.md) · [文档总览](docs/Documentation.md) · [GitHub Wiki](https://github.com/OpenAstroLab/astrolab/wiki) · [CLI 示例 (35 命令)](docs/examples/README.md) · [函数 Wiki (1,428 条目)](docs/reference/README.md) · [`llms.txt`](llms.txt)
 
 > **中文** | **[English](README_EN.md)**  
 > **开源协议**: [MIT License](LICENSE) · **当前版本**: `v11.6.0` · **支持平台**: macOS Apple Silicon (`.dmg` 原生包，CI 实测) / Linux & Windows (源码 Web + CLI 模式)
 
-**AstroLab** 是一款全流程 **32-bit 浮点线性** 天文摄影后期与相机 RAW 暗房工作台：集成了 **WBPP 3.0 多夜校准叠加、SPCC/SPFC 光谱定标、OpenAstroAI v2.1.0 本地 ONNX/CoreML 推理（Mono + RGB + 空变 PSF）、连续径向物理像差复原 (`BXT-Lite`)、2D FFT 周期条纹消除、线性物理去雾 (`LinearDehaze`)、银河星野 `Nightscape Pack` 与双栈、行星 `.SER` 幸运成像** 以及 **WebGL2 `RGBA16F` GPU 加速实时预览**。UI 与 `./astrolab` CLI 共享同一套 **60 项** 注册处理操作。
+**AstroLab** 是一款全流程 **32-bit 浮点线性** 天文摄影后期与相机 RAW 暗房工作台：集成了 **WBPP 3.0 多夜校准叠加、SPCC/SPFC 光谱定标、OpenAstroAI（v3.0/v2.1 混合优选）本地 ONNX/CoreML 推理（Mono + RGB + 空变 PSF）、连续径向物理像差复原 (`BXT-Lite`)、2D FFT 周期条纹消除、线性物理去雾 (`LinearDehaze`)、银河星野 `Nightscape Pack` 与双栈、行星 `.SER` 幸运成像** 以及 **WebGL2 `RGBA16F` GPU 加速实时预览**。UI 与 `./astrolab` CLI 共享同一套 **60 项** 注册处理操作。
 
 ![AstroLab Darkroom UI](docs/images/astrolab_darkroom_ui.png)
 
@@ -25,20 +25,20 @@
 
 ---
 
-## OpenAstroAI `v2.1.0` 本地 ONNX / CoreML 引擎
+## OpenAstroAI 本地 ONNX / CoreML 引擎（`v3.0.0` + `v2.1.0` 测光优选矩阵）
 
-AstroLab 内置对 [OpenAstroAI v2.1.0](https://github.com/OpenAstroLab/OpenAstroAI/releases/tag/v2.1.0) 五个 FP32 ONNX 模型（Mono + RGB）的支持（权重按需下载并校验 SHA-256，支持 `linked` RGB 保色归一化、自动 2D `psf_map` 估计与低 SNR/预拉伸护栏）：
+AstroLab 内置对 [OpenAstroAI](https://github.com/OpenAstroLab/OpenAstroAI/releases) 五个 FP32 ONNX 模型（Mono + RGB）的支持（权重按需下载并校验 SHA-256，可选本地 Apple Silicon CoreML `.mlpackage` 加速并支持 `astrolab_provenance.json` 来源校验，支持 `linked` RGB 保色归一化、自动 2D `psf_map` 估计与低 SNR/预拉伸 + `co_gate` 护栏；其中 `StarSep Mono` 与 `Deconv RGB+PSF` 升级至 `v3.0.0`，`Denoise` 保持两控测光保真 `v2.1.0`）：
 
-| 模型 ID | Profile | 默认分块 / 重叠 / Guard | `--rgb-mode` | 默认 `--cond` | 核心能力与护栏 |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| `openastroai_denoise_v1` | `openastroai_denoise` | `512 / 32 / 0` | `linked` | `[1.0, 0.65]` | Asinh 域测光一致性导向降噪，保留弱星与暗尘埃细丝 |
-| `openastroai_starsep_rgb_v2` | `openastroai_starsep_rgb` | `512 / 96 / 0` | `linked` | `—` | **宽带 RGB 推荐**：原生 3 通道保色去星与底噪夹紧 |
-| `openastroai_starsep_v1` | `openastroai_starsep` | `512 / 96 / 0` | `independent` | `—` | 单通道/窄带 SHO 去星与无黑洞连续谱填补 |
-| `openastroai_deconv_rgb_v2` | `openastroai_deconv_rgb` | `640 / 256 / 96` | `linked` | `[1.0, 0.85, 0.65]` | **宽带 RGB 推荐**：自动 2D PSF 场先验彩色空变反卷积 |
-| `openastroai_deconv_v1` | `openastroai_deconv` | `640 / 256 / 96` | `linked` | `[1.0, 0.85, 0.65]` | 单通道空变 PSF 彗差反卷积；低 SNR / 预拉伸自动衰减防亮斑 |
+| 模型 ID | Profile | 绑定版本 | 默认分块 / 重叠 / Guard | `--rgb-mode` | 默认 `--cond` | 核心能力与护栏 |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| `openastroai_denoise_v1` | `openastroai_denoise` | `v2.1.0` | `512 / 32 / 0` | `linked` | `[1.0, 0.65]` | Asinh 域测光一致性导向降噪（保持两控测光保真，保留弱星与暗尘埃细丝） |
+| `openastroai_starsep_rgb_v2` | `openastroai_starsep_rgb` | `v2.1.0` | `512 / 96 / 0` | `linked` | `—` | **宽带 RGB 推荐**：原生 3 通道保色去星与底噪夹紧 |
+| `openastroai_starsep_v1` | `openastroai_starsep` | `v3.0.0` | `512 / 96 / 0` | `independent` | `—` | 单通道/窄带 SHO 512 多尺度上下文去星（过饱和星核与长星芒残留显著降低） |
+| `openastroai_deconv_rgb_v2` | `openastroai_deconv_rgb` | `v3.0.0` | `640 / 256 / 96` | `linked` | `[1.0, 0.85, 0.65]` | **宽带 RGB 推荐**：自动 2D PSF 场先验彩色空变反卷积 + Correct-Only 强彗差校正与 `co_gate` 护栏 |
+| `openastroai_deconv_v1` | `openastroai_deconv` | `v2.1.0` | `640 / 256 / 96` | `linked` | `[1.0, 0.85, 0.65]` | 单通道空变 PSF 彗差反卷积；低 SNR / 预拉伸自动衰减防亮斑 |
 
 ```bash
-# 按需下载并校验 OpenAstroAI v2.1.0 全部 5 个权重（本地哈希过期会在 UI 标注 [旧版本/需更新] 并在 CLI 报警）
+# 按需下载并校验 OpenAstroAI 全部 5 个绑定权重（本地哈希过期会在 UI 标注 [旧版本/需更新] 并在 CLI 报警）
 ./astrolab ai-models download --all-openastroai
 
 # 线性反卷积 -> 线性降噪 -> 提取加法星点层 -> MAS 非线性拉伸 -> 匹配模式星点回融
@@ -89,7 +89,7 @@ py -3 -m venv .venv
 
 | 题材 | 说明 | 教程入口 |
 | :--- | :--- | :--- |
-| **1. 深空 WBPP 3.0 + OpenAstroAI** | 多夜校准叠加、盲解 SPFC、OpenAstroAI v2.1.0 反卷积/降噪/去星、`MAS` 拉伸与回融 | [deep-sky-wbpp-openastroai.md](docs/tutorials/deep-sky-wbpp-openastroai.md) |
+| **1. 深空 WBPP 3.0 + OpenAstroAI** | 多夜校准叠加、盲解 SPFC、OpenAstroAI (v3.0/v2.1) 反卷积/降噪/去星、`MAS` 拉伸与回融 | [deep-sky-wbpp-openastroai.md](docs/tutorials/deep-sky-wbpp-openastroai.md) |
 | **2. 广角银河与星野地景双栈** | `Nightscape Pack` 四件套、`composite` 合成与自动切换多云参考帧的 `dual-stack` | [nightscape-milkyway.md](docs/tutorials/nightscape-milkyway.md) |
 | **3. 行星与月面 `.SER` 幸运成像** | `.ser`/`.avi`/`.mp4` 自动选帧、AP 多点对齐叠加与线性小波锐化 | [planetary-lucky-imaging.md](docs/tutorials/planetary-lucky-imaging.md) |
 | **4. 相机 RAW 与 `LinearDehaze`** | 支持 26 种 RAW 格式及三种解码策略、EXIF 提取与低光晕线性去雾 | [raw-linear-dehaze.md](docs/tutorials/raw-linear-dehaze.md) |
@@ -98,13 +98,13 @@ py -3 -m venv .venv
 
 ---
 
-## 核心能力矩阵（`v11.6.0` · 60 项处理 / 35 个 CLI 命令 / 1,140 个源码索引）
+## 核心能力矩阵（`v11.6.0` · 60 项处理 / 35 个 CLI 命令 / 1,428 个源码索引）
 
 | 模块 | 核心特性 |
 | :--- | :--- |
 | **线性 I/O 与硬件加速** | FITS / XISF / 16·32-bit TIFF / 26 种相机 RAW 格式与三种解码策略（含 6×6 X-Trans）；Apple Silicon NEON/SIMD 加速（CI `macos-15` 测得 42MP Dehaze `0.963s`、4K BXT `0.754s`）；`mmap` 内存红线（3×42MP Peak RSS `0.874 GB`） |
 | **深空校准与叠加** | 300 帧 60MP 行条带磁盘流式 WBPP、`winsorized_sigma` / `esd` / `linear_fit`、`NSG` 测光梯度对齐、2× Drop-Shrink & CFA Drizzle |
-| **本地 AI 与像差复原** | OpenAstroAI `v2.1.0` (`Denoise` / `StarSep` / `Deconv` Mono+RGB) + `StarNet++ v2` / `GraXpert` / `CosmicClarity` 宿主（SHA-256 检验 + 预拉伸/低 SNR 护栏）、连续径向 `BXT-Lite`、2D FFT 周期条纹消除 |
+| **本地 AI 与像差复原** | OpenAstroAI `v3.0/v2.1` (`Denoise` / `StarSep` / `Deconv` Mono+RGB) + 匿名 A/B 盲测工作台 + `StarNet++ v2` / `GraXpert` / `CosmicClarity` 宿主（SHA-256 检验 + 预拉伸/低 SNR/`co_gate` 护栏）、连续径向 `BXT-Lite`、2D FFT 周期条纹消除 |
 | **天文测绘、定标与扩展** | 无提示 Quad-Hash + TAN-SIP 盲解星、WCS 矢量星图叠加、可挂载离线 `Gaia DR3 / XPSD` 35 波段索引、时间序列差分测光（AAVSO/CSV）、安全沙盒插件（`~/.astrolab/plugins/*.py`） |
 | **星野地景与行星幸运** | `Nightscape Pack`（`widefield_defringe`、`round_edge_stars`、`thin_faint_stars`、`orton_dream_glow`）、`nightscape composite / dual-stack`（自动优选星点参考帧并剔除未通过配准的废帧）、`.SER`/`.AVI` 幸运成像、泊松无缝马赛克、HDR、彗星分离 |
 

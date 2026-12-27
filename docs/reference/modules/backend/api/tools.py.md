@@ -36,7 +36,7 @@ def get_astrometry_catalog(catalog: str | None = Query(default=None)) -> dict[st
 def solve_doc_astrometry(req: AstrometrySolveRequest) -> dict[str, Any]
 ```
 
-[Source](../../../../../backend/api/tools.py#L135-L159)
+[Source](../../../../../backend/api/tools.py#L135-L168)
 
 ## `get_doc_annotations`
 
@@ -44,7 +44,7 @@ def solve_doc_astrometry(req: AstrometrySolveRequest) -> dict[str, Any]
 def get_doc_annotations( doc_id: str, grid: bool = Query(default=True), dso: bool = Query(default=True), stars: bool = Query(default=True), catalogs: str | None = Query(default=None), compass: bool = Query(default=True), ) -> dict[str, Any]
 ```
 
-[Source](../../../../../backend/api/tools.py#L163-L185)
+[Source](../../../../../backend/api/tools.py#L172-L194)
 
 ## `query_gaia_for_doc`
 
@@ -52,7 +52,7 @@ def get_doc_annotations( doc_id: str, grid: bool = Query(default=True), dso: boo
 def query_gaia_for_doc(doc_id: str, radius_deg: float = Query(default=0.8)) -> dict[str, Any]
 ```
 
-[Source](../../../../../backend/api/tools.py#L189-L198)
+[Source](../../../../../backend/api/tools.py#L198-L207)
 
 ## `stitch_mosaic_upload`
 
@@ -60,7 +60,7 @@ def query_gaia_for_doc(doc_id: str, radius_deg: float = Query(default=0.8)) -> d
 async def stitch_mosaic_upload( panels: list[UploadFile] = File(...), feather_px: int = Form(default=48), match_gradients: bool = Form(default=True), blend_mode: str = Form(default="feather"), output_name: str = Form(default="Mosaic_Stitched.fits"), ) -> dict[str, Any]
 ```
 
-[Source](../../../../../backend/api/tools.py#L202-L231)
+[Source](../../../../../backend/api/tools.py#L211-L240)
 
 ## `run_mosaic_demo`
 
@@ -70,7 +70,7 @@ def run_mosaic_demo( feather_px: int = Query(default=48), match_gradients: bool 
 
 > Generate 2 overlapping synthetic panels and stitch them into a seamless wide-field mosaic.
 
-[Source](../../../../../backend/api/tools.py#L235-L256)
+[Source](../../../../../backend/api/tools.py#L244-L265)
 
 ## `run_batch_container`
 
@@ -78,9 +78,9 @@ def run_mosaic_demo( feather_px: int = Query(default=48), match_gradients: bool 
 def run_batch_container(req: BatchApplyRequest) -> dict[str, Any]
 ```
 
-> Apply a processing recipe sequence to multiple open documents in one batch container.
+> Apply a processing recipe sequence transactionally per document (staging all steps and honoring exported masks).
 
-[Source](../../../../../backend/api/tools.py#L265-L296)
+[Source](../../../../../backend/api/tools.py#L274-L388)
 
 ## `compose_hdr_docs`
 
@@ -88,7 +88,7 @@ def run_batch_container(req: BatchApplyRequest) -> dict[str, Any]
 def compose_hdr_docs(req: HDRComposeRequest) -> dict[str, Any]
 ```
 
-[Source](../../../../../backend/api/tools.py#L307-L337)
+[Source](../../../../../backend/api/tools.py#L399-L429)
 
 ## `run_hdr_demo`
 
@@ -96,7 +96,7 @@ def compose_hdr_docs(req: HDRComposeRequest) -> dict[str, Any]
 def run_hdr_demo() -> dict[str, Any]
 ```
 
-[Source](../../../../../backend/api/tools.py#L341-L357)
+[Source](../../../../../backend/api/tools.py#L433-L449)
 
 ## `align_comet_docs`
 
@@ -104,7 +104,7 @@ def run_hdr_demo() -> dict[str, Any]
 def align_comet_docs(req: CometAlignRequest) -> dict[str, Any]
 ```
 
-[Source](../../../../../backend/api/tools.py#L369-L395)
+[Source](../../../../../backend/api/tools.py#L461-L487)
 
 ## `run_comet_demo`
 
@@ -112,7 +112,7 @@ def align_comet_docs(req: CometAlignRequest) -> dict[str, Any]
 def run_comet_demo() -> dict[str, Any]
 ```
 
-[Source](../../../../../backend/api/tools.py#L399-L415)
+[Source](../../../../../backend/api/tools.py#L491-L507)
 
 ## `run_dynamic_align`
 
@@ -120,7 +120,7 @@ def run_comet_demo() -> dict[str, Any]
 def run_dynamic_align(req: DynamicAlignRequest) -> dict[str, Any]
 ```
 
-[Source](../../../../../backend/api/tools.py#L427-L445)
+[Source](../../../../../backend/api/tools.py#L519-L537)
 
 ## `measure_sky_distance`
 
@@ -128,7 +128,7 @@ def run_dynamic_align(req: DynamicAlignRequest) -> dict[str, Any]
 def measure_sky_distance(req: MeasureRequest) -> dict[str, Any]
 ```
 
-[Source](../../../../../backend/api/tools.py#L457-L487)
+[Source](../../../../../backend/api/tools.py#L549-L579)
 
 ## `get_system_cache_stats`
 
@@ -136,7 +136,7 @@ def measure_sky_distance(req: MeasureRequest) -> dict[str, Any]
 def get_system_cache_stats() -> dict[str, Any]
 ```
 
-[Source](../../../../../backend/api/tools.py#L491-L492)
+[Source](../../../../../backend/api/tools.py#L583-L584)
 
 ## `run_aberration_inspector_api`
 
@@ -144,7 +144,7 @@ def get_system_cache_stats() -> dict[str, Any]
 def run_aberration_inspector_api(doc_id: str, tile_size: int = Query(default=128, ge=32, le=256)) -> dict[str, Any]
 ```
 
-[Source](../../../../../backend/api/tools.py#L496-L510)
+[Source](../../../../../backend/api/tools.py#L588-L602)
 
 ## `get_tilt_heatmap_api`
 
@@ -152,7 +152,7 @@ def run_aberration_inspector_api(doc_id: str, tile_size: int = Query(default=128
 def get_tilt_heatmap_api(doc_id: str) -> Response
 ```
 
-[Source](../../../../../backend/api/tools.py#L514-L520)
+[Source](../../../../../backend/api/tools.py#L606-L612)
 
 ## `get_smart_advisor_api`
 
@@ -160,7 +160,7 @@ def get_tilt_heatmap_api(doc_id: str) -> Response
 def get_smart_advisor_api(doc_id: str) -> dict[str, Any]
 ```
 
-[Source](../../../../../backend/api/tools.py#L524-L529)
+[Source](../../../../../backend/api/tools.py#L616-L621)
 
 ## `get_ai_status_api`
 
@@ -168,7 +168,7 @@ def get_smart_advisor_api(doc_id: str) -> dict[str, Any]
 def get_ai_status_api() -> dict[str, Any]
 ```
 
-[Source](../../../../../backend/api/tools.py#L533-L534)
+[Source](../../../../../backend/api/tools.py#L625-L626)
 
 ## `upload_onnx_model_api`
 
@@ -176,7 +176,23 @@ def get_ai_status_api() -> dict[str, Any]
 async def upload_onnx_model_api(file: UploadFile = File(...)) -> dict[str, Any]
 ```
 
-[Source](../../../../../backend/api/tools.py#L538-L544)
+[Source](../../../../../backend/api/tools.py#L630-L636)
+
+## `AIRunRequest._validate_finite_scalar`
+
+```python
+def _validate_finite_scalar(cls, v: float) -> float
+```
+
+[Source](../../../../../backend/api/tools.py#L659-L663)
+
+## `AIRunRequest._validate_finite_cond_vec`
+
+```python
+def _validate_finite_cond_vec(cls, v: list[float] | None) -> list[float] | None
+```
+
+[Source](../../../../../backend/api/tools.py#L667-L674)
 
 ## `delete_onnx_model_api`
 
@@ -184,7 +200,7 @@ async def upload_onnx_model_api(file: UploadFile = File(...)) -> dict[str, Any]
 def delete_onnx_model_api(model_name: str) -> dict[str, Any]
 ```
 
-[Source](../../../../../backend/api/tools.py#L567-L574)
+[Source](../../../../../backend/api/tools.py#L678-L685)
 
 ## `run_ai_api`
 
@@ -192,7 +208,7 @@ def delete_onnx_model_api(model_name: str) -> dict[str, Any]
 def run_ai_api(req: AIRunRequest) -> dict[str, Any]
 ```
 
-[Source](../../../../../backend/api/tools.py#L578-L624)
+[Source](../../../../../backend/api/tools.py#L689-L757)
 
 ## `run_star_align_api`
 
@@ -200,7 +216,7 @@ def run_ai_api(req: AIRunRequest) -> dict[str, Any]
 def run_star_align_api(req: StarAlignRequest) -> dict[str, Any]
 ```
 
-[Source](../../../../../backend/api/tools.py#L634-L651)
+[Source](../../../../../backend/api/tools.py#L767-L784)
 
 ## `run_nsg_api`
 
@@ -208,7 +224,7 @@ def run_star_align_api(req: StarAlignRequest) -> dict[str, Any]
 def run_nsg_api(req: NSGRequest) -> dict[str, Any]
 ```
 
-[Source](../../../../../backend/api/tools.py#L661-L679)
+[Source](../../../../../backend/api/tools.py#L794-L812)
 
 ## `inspect_blink_local`
 
@@ -218,7 +234,7 @@ def inspect_blink_local(req: LocalBlinkRequest) -> dict[str, Any]
 
 > Inspect all frames inside a local macOS directory for Blink without browser uploads.
 
-[Source](../../../../../backend/api/tools.py#L687-L712)
+[Source](../../../../../backend/api/tools.py#L820-L845)
 
 ## `get_catalog_db_stats_api`
 
@@ -226,7 +242,7 @@ def inspect_blink_local(req: LocalBlinkRequest) -> dict[str, Any]
 def get_catalog_db_stats_api() -> dict[str, Any]
 ```
 
-[Source](../../../../../backend/api/tools.py#L716-L717)
+[Source](../../../../../backend/api/tools.py#L849-L850)
 
 ## `query_catalog_db_cone_api`
 
@@ -234,7 +250,7 @@ def get_catalog_db_stats_api() -> dict[str, Any]
 def query_catalog_db_cone_api( ra_deg: float = Query(...), dec_deg: float = Query(...), radius_deg: float = Query(default=2.0, ge=0.05, le=45.0), max_mag: float = Query(default=16.0), limit: int = Query(default=200, ge=1, le=2000), ) -> dict[str, Any]
 ```
 
-[Source](../../../../../backend/api/tools.py#L721-L729)
+[Source](../../../../../backend/api/tools.py#L854-L862)
 
 ## `import_catalog_csv_text_api`
 
@@ -242,7 +258,7 @@ def query_catalog_db_cone_api( ra_deg: float = Query(...), dec_deg: float = Quer
 def import_catalog_csv_text_api(req: ImportCsvTextRequest) -> dict[str, Any]
 ```
 
-[Source](../../../../../backend/api/tools.py#L739-L745)
+[Source](../../../../../backend/api/tools.py#L872-L878)
 
 ## `import_catalog_csv_file_api`
 
@@ -250,7 +266,7 @@ def import_catalog_csv_text_api(req: ImportCsvTextRequest) -> dict[str, Any]
 async def import_catalog_csv_file_api( file: UploadFile = File(...), catalog_name: str = Form(default="custom"), kind: str = Form(default="stars"), ) -> dict[str, Any]
 ```
 
-[Source](../../../../../backend/api/tools.py#L749-L764)
+[Source](../../../../../backend/api/tools.py#L882-L897)
 
 ## `clear_custom_catalog_api`
 
@@ -258,7 +274,7 @@ async def import_catalog_csv_file_api( file: UploadFile = File(...), catalog_nam
 def clear_custom_catalog_api(catalog_name: str = Query(default="custom")) -> dict[str, Any]
 ```
 
-[Source](../../../../../backend/api/tools.py#L768-L774)
+[Source](../../../../../backend/api/tools.py#L901-L907)
 
 ## `get_system_accel_api`
 
@@ -266,7 +282,7 @@ def clear_custom_catalog_api(catalog_name: str = Query(default="custom")) -> dic
 def get_system_accel_api() -> dict[str, Any]
 ```
 
-[Source](../../../../../backend/api/tools.py#L778-L779)
+[Source](../../../../../backend/api/tools.py#L911-L912)
 
 ## `pick_system_path_api`
 
@@ -274,7 +290,7 @@ def get_system_accel_api() -> dict[str, Any]
 def pick_system_path_api(req: PickPathRequest) -> dict[str, Any]
 ```
 
-[Source](../../../../../backend/api/tools.py#L788-L792)
+[Source](../../../../../backend/api/tools.py#L921-L925)
 
 ## `build_macos_app_api`
 
@@ -282,7 +298,7 @@ def pick_system_path_api(req: PickPathRequest) -> dict[str, Any]
 def build_macos_app_api(req: BuildAppRequest | None = None) -> dict[str, Any]
 ```
 
-[Source](../../../../../backend/api/tools.py#L801-L803)
+[Source](../../../../../backend/api/tools.py#L934-L936)
 
 ## `export_blink_timelapse_api`
 
@@ -290,7 +306,7 @@ def build_macos_app_api(req: BuildAppRequest | None = None) -> dict[str, Any]
 def export_blink_timelapse_api(req: BlinkTimelapseRequest) -> Response
 ```
 
-[Source](../../../../../backend/api/tools.py#L816-L849)
+[Source](../../../../../backend/api/tools.py#L949-L982)
 
 ## `run_spfc_api`
 
@@ -298,7 +314,7 @@ def export_blink_timelapse_api(req: BlinkTimelapseRequest) -> Response
 def run_spfc_api(req: SPFCRequest) -> dict[str, Any]
 ```
 
-[Source](../../../../../backend/api/tools.py#L861-L884)
+[Source](../../../../../backend/api/tools.py#L994-L1025)
 
 ## `list_mgc_surveys_api`
 
@@ -306,7 +322,7 @@ def run_spfc_api(req: SPFCRequest) -> dict[str, Any]
 def list_mgc_surveys_api() -> dict[str, Any]
 ```
 
-[Source](../../../../../backend/api/tools.py#L888-L889)
+[Source](../../../../../backend/api/tools.py#L1029-L1030)
 
 ## `run_mgc_api`
 
@@ -314,7 +330,7 @@ def list_mgc_surveys_api() -> dict[str, Any]
 def run_mgc_api(req: MGCRequest) -> dict[str, Any]
 ```
 
-[Source](../../../../../backend/api/tools.py#L904-L963)
+[Source](../../../../../backend/api/tools.py#L1045-L1116)
 
 ## `run_continuum_blend_api`
 
@@ -322,7 +338,7 @@ def run_mgc_api(req: MGCRequest) -> dict[str, Any]
 def run_continuum_blend_api(req: ContinuumBlendRequest) -> dict[str, Any]
 ```
 
-[Source](../../../../../backend/api/tools.py#L978-L1018)
+[Source](../../../../../backend/api/tools.py#L1131-L1180)
 
 ## `run_image_blend_api`
 
@@ -330,7 +346,7 @@ def run_continuum_blend_api(req: ContinuumBlendRequest) -> dict[str, Any]
 def run_image_blend_api(req: ImageBlendRequest) -> dict[str, Any]
 ```
 
-[Source](../../../../../backend/api/tools.py#L1032-L1065)
+[Source](../../../../../backend/api/tools.py#L1194-L1240)
 
 ## `star_psf_probe_api`
 
@@ -338,7 +354,7 @@ def run_image_blend_api(req: ImageBlendRequest) -> dict[str, Any]
 def star_psf_probe_api(req: StarProbeRequest) -> dict[str, Any]
 ```
 
-[Source](../../../../../backend/api/tools.py#L1076-L1081)
+[Source](../../../../../backend/api/tools.py#L1251-L1256)
 
 ## `get_ai_model_hub_api`
 
@@ -346,7 +362,7 @@ def star_psf_probe_api(req: StarProbeRequest) -> dict[str, Any]
 def get_ai_model_hub_api() -> dict[str, Any]
 ```
 
-[Source](../../../../../backend/api/tools.py#L1085-L1086)
+[Source](../../../../../backend/api/tools.py#L1260-L1261)
 
 ## `download_onnx_model_api`
 
@@ -354,4 +370,4 @@ def get_ai_model_hub_api() -> dict[str, Any]
 def download_onnx_model_api(req: DownloadModelRequest) -> dict[str, Any]
 ```
 
-[Source](../../../../../backend/api/tools.py#L1096-L1101)
+[Source](../../../../../backend/api/tools.py#L1271-L1276)

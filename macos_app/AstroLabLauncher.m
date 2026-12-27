@@ -93,7 +93,7 @@ static NSString *resolvePythonExecutable(NSString *resDir, NSMutableDictionary<N
     return @"/usr/bin/python3";
 }
 
-@interface AstroLabAppDelegate : NSObject <NSApplicationDelegate, WKUIDelegate, WKNavigationDelegate>
+@interface AstroLabAppDelegate : NSObject <NSApplicationDelegate, WKUIDelegate, WKNavigationDelegate, WKDownloadDelegate>
 @property(strong) NSWindow *window;
 @property(strong) WKWebView *webView;
 @property(strong) NSTextField *statusLabel;
@@ -101,6 +101,7 @@ static NSString *resolvePythonExecutable(NSString *resDir, NSMutableDictionary<N
 @property(assign) int serverPort;
 @property(assign) BOOL serverReady;
 @property(strong) NSMutableArray<NSString *> *pendingFiles;
+@property(strong) NSMutableDictionary<NSValue *, NSDictionary<NSString *, id> *> *pendingDownloads;
 @end
 
 @implementation AstroLabAppDelegate
@@ -108,6 +109,7 @@ static NSString *resolvePythonExecutable(NSString *resDir, NSMutableDictionary<N
 - (instancetype)init {
     if ((self = [super init])) {
         _pendingFiles = [NSMutableArray array];
+        _pendingDownloads = [NSMutableDictionary dictionary];
     }
     return self;
 }
@@ -420,6 +422,308 @@ static NSString *resolvePythonExecutable(NSString *resDir, NSMutableDictionary<N
     [panel beginSheetModalForWindow:self.window completionHandler:^(NSModalResponse result) {
         completionHandler(result == NSModalResponseOK ? panel.URLs : nil);
     }];
+}
+
+- (BOOL)isLocalAstroLabURL:(NSURL *)url {
+    if (!url) return NO;
+    NSString *host = url.host.lowercaseString;
+    if (!([host isEqualToString:@"127.0.0.1"] || [host isEqualToString:@"localhost"])) {
+        return NO;
+    }
+    if (self.serverPort > 0 && url.port && url.port.intValue != self.serverPort) {
+        return NO;
+    }
+    return YES;
+}
+
+- (WKWebView *)webView:(WKWebView *)webView
+    createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration
+               forNavigationAction:(WKNavigationAction *)navigationAction
+                    windowFeatures:(WKWindowFeatures *)windowFeatures {
+    NSURL *url = navigationAction.request.URL;
+    if (!url) return nil;
+    if (![self isLocalAstroLabURL:url]) {
+        // External links (e.g. target="_blank" credits/docs) open in the default browser, never replacing the workspace
+        [[NSWorkspace sharedWorkspace] openURL:url];
+        return nil;
+    }
+    if (navigationAction.shouldPerformDownload || [url.path containsString:@"/download"]) {
+        [webView loadRequest:navigationAction.request];
+    } else {
+        [[NSWorkspace sharedWorkspace] openURL:url];
+    }
+    return nil;
+}
+
+- (void)webView:(WKWebView *)webView
+    decidePolicyForNavigationAction:(WKNavigationAction *)navigationAction
+                    decisionHandler:(void (^)(WKNavigationActionPolicy))decisionHandler {
+    NSURL *url = navigationAction.request.URL;
+    if (navigationAction.shouldPerformDownload) {
+        decisionHandler(WKNavigationActionPolicyDownload);
+        return;
+    }
+    if (navigationAction.targetFrame.isMainFrame && url &&
+        ([url.scheme.lowercaseString isEqualToString:@"http"] || [url.scheme.lowercaseString isEqualToString:@"https"]) &&
+        ![self isLocalAstroLabURL:url]) {
+        [[NSWorkspace sharedWorkspace] openURL:url];
+        decisionHandler(WKNavigationActionPolicyCancel);
+        return;
+    }
+    decisionHandler(WKNavigationActionPolicyAllow);
+}
+
+- (void)webView:(WKWebView *)webView
+    decidePolicyForNavigationResponse:(WKNavigationResponse *)navigationResponse
+                      decisionHandler:(void (^)(WKNavigationResponsePolicy))decisionHandler {
+    if (!navigationResponse.canShowMIMEType) {
+        decisionHandler(WKNavigationResponsePolicyDownload);
+        return;
+    }
+    if ([navigationResponse.response isKindOfClass:[NSHTTPURLResponse class]]) {
+        NSHTTPURLResponse *httpResp = (NSHTTPURLResponse *)navigationResponse.response;
+        NSString *disp = [httpResp.allHeaderFields[@"Content-Disposition"] lowercaseString];
+        if (disp && [disp containsString:@"attachment"]) {
+            decisionHandler(WKNavigationResponsePolicyDownload);
+            return;
+        }
+    }
+    decisionHandler(WKNavigationResponsePolicyAllow);
+}
+
+- (void)webView:(WKWebView *)webView
+    navigationAction:(WKNavigationAction *)navigationAction
+     didBecomeDownload:(WKDownload *)download {
+    download.delegate = self;
+}
+
+- (void)webView:(WKWebView *)webView
+    navigationResponse:(WKNavigationResponse *)navigationResponse
+     didBecomeDownload:(WKDownload *)download {
+    download.delegate = self;
+}
+
+- (void)download:(WKDownload *)download
+    decideDestinationUsingResponse:(NSURLResponse *)response
+                 suggestedFilename:(NSString *)suggestedFilename
+                 completionHandler:(void (^)(NSURL * _Nullable destination))completionHandler {
+    NSString *safeName = (suggestedFilename && suggestedFilename.length > 0) ? suggestedFilename.lastPathComponent : @"astrolab_export.zip";
+    NSSavePanel *panel = [NSSavePanel savePanel];
+    panel.nameFieldStringValue = safeName;
+    [panel beginSheetModalForWindow:self.window completionHandler:^(NSModalResponse result) {
+        if (result != NSModalResponseOK || !panel.URL) {
+            completionHandler(nil);
+            return;
+        }
+        // Snapshot destination existence & file identity IMMEDIATELY upon panel acceptance, BEFORE creating stagingDir (R7-P1-12, R8-P1-07).
+        NSFileManager *fm = [NSFileManager defaultManager];
+        [panel.URL removeAllCachedResourceValues];
+        BOOL existedAtSelection = [fm fileExistsAtPath:panel.URL.path];
+        id origFileId = nil;
+        if (existedAtSelection) {
+            BOOL gotOrigId = [panel.URL getResourceValue:&origFileId forKey:NSURLFileResourceIdentifierKey error:nil];
+            if (!gotOrigId) origFileId = nil;
+        }
+        // Allocate temporary directory on the SAME volume as panel.URL via NSItemReplacementDirectory,
+        // falling back ONLY to a hidden sibling directory on the destination volume (never cross-volume NSTemporaryDirectory).
+        NSError *dirErr = nil;
+        NSURL *stagingDir = [fm URLForDirectory:NSItemReplacementDirectory
+                                       inDomain:NSUserDomainMask
+                              appropriateForURL:panel.URL
+                                         create:YES
+                                          error:&dirErr];
+        if (!stagingDir) {
+            NSURL *parentDir = [panel.URL URLByDeletingLastPathComponent];
+            NSString *siblingName = [NSString stringWithFormat:@".astrolab_dl_%@", [[NSUUID UUID] UUIDString]];
+            NSURL *siblingDir = [parentDir URLByAppendingPathComponent:siblingName isDirectory:YES];
+            NSError *sibErr = nil;
+            if ([fm createDirectoryAtURL:siblingDir withIntermediateDirectories:NO attributes:nil error:&sibErr]) {
+                stagingDir = siblingDir;
+            } else {
+                NSAlert *alert = [[NSAlert alloc] init];
+                alert.alertStyle = NSAlertStyleWarning;
+                alert.messageText = @"无法在目标磁盘创建临时导出目录";
+                alert.informativeText = sibErr.localizedDescription ?: (dirErr.localizedDescription ?: @"目标目录不可写");
+                [alert beginSheetModalForWindow:self.window completionHandler:nil];
+                completionHandler(nil);
+                return;
+            }
+        }
+        NSURL *tempURL = [stagingDir URLByAppendingPathComponent:safeName];
+        NSValue *key = [NSValue valueWithNonretainedObject:download];
+        NSMutableDictionary<NSString *, id> *meta = [@{
+            @"target": panel.URL,
+            @"temp": tempURL,
+            @"dir": stagingDir,
+            @"existed": @(existedAtSelection)
+        } mutableCopy];
+        if (origFileId) meta[@"origFileId"] = origFileId;
+        self.pendingDownloads[key] = meta;
+        completionHandler(tempURL);
+    }];
+}
+
+- (void)downloadDidFinish:(WKDownload *)download {
+    NSValue *key = [NSValue valueWithNonretainedObject:download];
+    NSDictionary<NSString *, id> *info = self.pendingDownloads[key];
+    [self.pendingDownloads removeObjectForKey:key];
+    if (!info) return;
+    NSURL *targetURL = info[@"target"];
+    NSURL *tempURL = info[@"temp"];
+    NSURL *stagingDir = info[@"dir"];
+    BOOL existedAtSelection = [info[@"existed"] boolValue];
+    id origFileId = info[@"origFileId"];
+    NSFileManager *fm = [NSFileManager defaultManager];
+
+    void (^cleanupStaging)(void) = ^{
+        [fm removeItemAtURL:tempURL error:nil];
+        if (stagingDir) {
+            [fm removeItemAtURL:stagingDir error:nil];
+        }
+    };
+    void (^showSaveError)(NSError *) = ^(NSError *saveErr) {
+        NSAlert *alert = [[NSAlert alloc] init];
+        alert.alertStyle = NSAlertStyleWarning;
+        alert.messageText = @"保存导出文件失败";
+        alert.informativeText = saveErr.localizedDescription ?: @"无法写入目标路径";
+        [alert beginSheetModalForWindow:self.window completionHandler:nil];
+    };
+    NSDictionary<NSString *, id> * (^snapshotTargetIdentity)(void) = ^NSDictionary<NSString *, id> *{
+        [targetURL removeAllCachedResourceValues];
+        BOOL exists = [fm fileExistsAtPath:targetURL.path];
+        if (!exists) return @{@"exists": @NO};
+        id fid = nil;
+        BOOL gotFid = [targetURL getResourceValue:&fid forKey:NSURLFileResourceIdentifierKey error:nil];
+        id mdate = nil;
+        BOOL gotDate = [targetURL getResourceValue:&mdate forKey:NSURLContentModificationDateKey error:nil];
+        id fsize = nil;
+        BOOL gotSize = [targetURL getResourceValue:&fsize forKey:NSURLFileSizeKey error:nil];
+        NSMutableDictionary<NSString *, id> *snap = [@{@"exists": @YES} mutableCopy];
+        if (gotFid && fid) snap[@"fileId"] = fid;
+        if (gotDate && mdate) snap[@"modDate"] = mdate;
+        if (gotSize && fsize) snap[@"fileSize"] = fsize;
+        return snap;
+    };
+    BOOL (^sameTargetSnapshot)(NSDictionary<NSString *, id> *, NSDictionary<NSString *, id> *) = ^BOOL(NSDictionary<NSString *, id> *a, NSDictionary<NSString *, id> *b) {
+        if (![a[@"exists"] boolValue] || ![b[@"exists"] boolValue]) return NO;
+        id fidA = a[@"fileId"];
+        id fidB = b[@"fileId"];
+        if (fidA || fidB) {
+            return (fidA != nil && fidB != nil && [fidA isEqual:fidB]);
+        }
+        id dA = a[@"modDate"], dB = b[@"modDate"];
+        id sA = a[@"fileSize"], sB = b[@"fileSize"];
+        return (dA != nil && dB != nil && [dA isEqual:dB] && sA != nil && sB != nil && [sA isEqual:sB]);
+    };
+    __block void (^promptAndReplace)(NSString *);
+    __weak typeof(self) weakSelf = self;
+    promptAndReplace = ^(NSString *detailText) {
+        NSDictionary<NSString *, id> *prePromptSnap = snapshotTargetIdentity();
+        NSAlert *confirm = [[NSAlert alloc] init];
+        confirm.alertStyle = NSAlertStyleWarning;
+        confirm.messageText = @"目标路径已存在或发生变更";
+        confirm.informativeText = detailText ?: [NSString stringWithFormat:@"下载期间“%@”处的文件已变化或无法校验同一性，是否覆盖？", targetURL.lastPathComponent];
+        [confirm addButtonWithTitle:@"覆盖"];
+        [confirm addButtonWithTitle:@"取消"];
+        NSWindow *win = weakSelf.window;
+        [confirm beginSheetModalForWindow:win completionHandler:^(NSModalResponse resp) {
+            if (resp == NSAlertFirstButtonReturn) {
+                NSDictionary<NSString *, id> *postPromptSnap = snapshotTargetIdentity();
+                if (![postPromptSnap[@"exists"] boolValue]) {
+                    NSError *mvErr = nil;
+                    if ([fm moveItemAtURL:tempURL toURL:targetURL error:&mvErr]) {
+                        if (stagingDir) [fm removeItemAtURL:stagingDir error:nil];
+                        promptAndReplace = nil;
+                        return;
+                    }
+                    if ([fm fileExistsAtPath:targetURL.path]) {
+                        promptAndReplace([NSString stringWithFormat:@"确认覆盖瞬间“%@”处出现了新文件，是否覆盖？", targetURL.lastPathComponent]);
+                        return;
+                    }
+                    cleanupStaging();
+                    showSaveError(mvErr);
+                    promptAndReplace = nil;
+                    return;
+                }
+                if (!sameTargetSnapshot(prePromptSnap, postPromptSnap)) {
+                    promptAndReplace([NSString stringWithFormat:@"确认覆盖期间“%@”再次被其他文件替换，是否仍要覆盖？", targetURL.lastPathComponent]);
+                    return;
+                }
+                NSError *repErr = nil;
+                BOOL ok = [fm replaceItemAtURL:targetURL
+                                 withItemAtURL:tempURL
+                                backupItemName:nil
+                                       options:0
+                              resultingItemURL:nil
+                                         error:&repErr];
+                cleanupStaging();
+                if (!ok) showSaveError(repErr);
+                promptAndReplace = nil;
+            } else {
+                cleanupStaging();
+                promptAndReplace = nil;
+            }
+        }];
+    };
+
+    NSError *err = nil;
+    if (existedAtSelection && [fm fileExistsAtPath:targetURL.path]) {
+        [targetURL removeAllCachedResourceValues];
+        id curFileId = nil;
+        BOOL gotCurId = [targetURL getResourceValue:&curFileId forKey:NSURLFileResourceIdentifierKey error:nil];
+        // Fail CLOSED: only replace silently when BOTH resource identifiers succeeded and match exactly (R8-P1-07).
+        if (!(origFileId != nil && gotCurId && curFileId != nil && [origFileId isEqual:curFileId])) {
+            promptAndReplace(nil);
+            return;
+        }
+        BOOL ok = [fm replaceItemAtURL:targetURL
+                         withItemAtURL:tempURL
+                        backupItemName:nil
+                               options:0
+                      resultingItemURL:nil
+                                 error:&err];
+        cleanupStaging();
+        if (!ok) showSaveError(err);
+        promptAndReplace = nil;
+        return;
+    }
+
+    // Destination did not exist when chosen (or was removed): attempt atomic non-overwriting move first.
+    if ([fm moveItemAtURL:tempURL toURL:targetURL error:&err]) {
+        if (stagingDir) [fm removeItemAtURL:stagingDir error:nil];
+        promptAndReplace = nil;
+        return;
+    }
+
+    // If another file appeared at targetURL in the meantime, ask for explicit overwrite confirmation (R6-P1-10, R7-P1-12, R8-P1-07).
+    if ([fm fileExistsAtPath:targetURL.path]) {
+        promptAndReplace(nil);
+        return;
+    }
+
+    cleanupStaging();
+    showSaveError(err);
+    promptAndReplace = nil;
+}
+
+- (void)download:(WKDownload *)download
+    didFailWithError:(NSError *)error
+          resumeData:(NSData *)resumeData {
+    NSValue *key = [NSValue valueWithNonretainedObject:download];
+    NSDictionary<NSString *, id> *info = self.pendingDownloads[key];
+    [self.pendingDownloads removeObjectForKey:key];
+    NSFileManager *fm = [NSFileManager defaultManager];
+    if (info[@"temp"]) {
+        [fm removeItemAtURL:info[@"temp"] error:nil];
+    }
+    if (info[@"dir"]) {
+        [fm removeItemAtURL:info[@"dir"] error:nil];
+    }
+    NSAlert *alert = [[NSAlert alloc] init];
+    alert.alertStyle = NSAlertStyleWarning;
+    alert.messageText = @"导出下载失败";
+    alert.informativeText = error.localizedDescription ?: @"下载被中断";
+    [alert beginSheetModalForWindow:self.window completionHandler:nil];
 }
 
 - (BOOL)applicationShouldTerminateAfterLastWindowClosed:(NSApplication *)sender {

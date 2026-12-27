@@ -8,7 +8,7 @@
 function isDocLockedByActiveJob(docId)
 ```
 
-[Source](../../../../../frontend/js/app.js#L33-L38)
+[Source](../../../../../frontend/js/app.js#L34-L39)
 
 ## `warnDocLocked`
 
@@ -16,7 +16,7 @@ function isDocLockedByActiveJob(docId)
 function warnDocLocked(actionLabel = "执行操作")
 ```
 
-[Source](../../../../../frontend/js/app.js#L40-L51)
+[Source](../../../../../frontend/js/app.js#L41-L52)
 
 ## `getStfQueue`
 
@@ -24,7 +24,7 @@ function warnDocLocked(actionLabel = "执行操作")
 function getStfQueue(docId)
 ```
 
-[Source](../../../../../frontend/js/app.js#L53-L60)
+[Source](../../../../../frontend/js/app.js#L54-L61)
 
 ## `resetStfQueue`
 
@@ -32,7 +32,7 @@ function getStfQueue(docId)
 function resetStfQueue(docId)
 ```
 
-[Source](../../../../../frontend/js/app.js#L62-L70)
+[Source](../../../../../frontend/js/app.js#L63-L71)
 
 ## `syncDocStfPayload`
 
@@ -40,7 +40,7 @@ function resetStfQueue(docId)
 function syncDocStfPayload(docId, reqVer, payload)
 ```
 
-[Source](../../../../../frontend/js/app.js#L72-L87)
+[Source](../../../../../frontend/js/app.js#L73-L88)
 
 ## `snapToSliderStep`
 
@@ -48,7 +48,7 @@ function syncDocStfPayload(docId, reqVer, payload)
 function snapToSliderStep(raw, min, max, step)
 ```
 
-[Source](../../../../../frontend/js/app.js#L89-L98)
+[Source](../../../../../frontend/js/app.js#L90-L99)
 
 ## `isTextEntryElement`
 
@@ -56,7 +56,7 @@ function snapToSliderStep(raw, min, max, step)
 function isTextEntryElement(el)
 ```
 
-[Source](../../../../../frontend/js/app.js#L100-L110)
+[Source](../../../../../frontend/js/app.js#L101-L111)
 
 ## `cancelLivePreview`
 
@@ -64,7 +64,7 @@ function isTextEntryElement(el)
 function cancelLivePreview()
 ```
 
-[Source](../../../../../frontend/js/app.js#L112-L123)
+[Source](../../../../../frontend/js/app.js#L113-L124)
 
 ## `endTransientInteractions`
 
@@ -72,7 +72,7 @@ function cancelLivePreview()
 function endTransientInteractions()
 ```
 
-[Source](../../../../../frontend/js/app.js#L125-L131)
+[Source](../../../../../frontend/js/app.js#L126-L132)
 
 ## `applyGuidedMode`
 
@@ -80,7 +80,7 @@ function endTransientInteractions()
 function applyGuidedMode(on)
 ```
 
-[Source](../../../../../frontend/js/app.js#L133-L145)
+[Source](../../../../../frontend/js/app.js#L134-L146)
 
 ## `bindOperationStatusHud`
 
@@ -88,7 +88,7 @@ function applyGuidedMode(on)
 function bindOperationStatusHud()
 ```
 
-[Source](../../../../../frontend/js/app.js#L147-L163)
+[Source](../../../../../frontend/js/app.js#L148-L164)
 
 ## `bindOperationStatusHud.applyOp`
 
@@ -96,7 +96,7 @@ function bindOperationStatusHud()
 applyOp = (op)
 ```
 
-[Source](../../../../../frontend/js/app.js#L148-L160)
+[Source](../../../../../frontend/js/app.js#L149-L161)
 
 ## `flushPendingSTF`
 
@@ -104,7 +104,7 @@ applyOp = (op)
 async function flushPendingSTF(targetDocId = store.activeDocId)
 ```
 
-[Source](../../../../../frontend/js/app.js#L165-L184)
+[Source](../../../../../frontend/js/app.js#L166-L185)
 
 ## `docSelectOptions`
 
@@ -112,7 +112,7 @@ async function flushPendingSTF(targetDocId = store.activeDocId)
 function docSelectOptions(allowNone = false)
 ```
 
-[Source](../../../../../frontend/js/app.js#L200-L206)
+[Source](../../../../../frontend/js/app.js#L201-L207)
 
 ## `sliderField`
 
@@ -120,7 +120,7 @@ function docSelectOptions(allowNone = false)
 function sliderField(id, label, min, max, step, value, fmt = (v) => v)
 ```
 
-[Source](../../../../../frontend/js/app.js#L208-L221)
+[Source](../../../../../frontend/js/app.js#L209-L222)
 
 ## `bindSliderReadout`
 
@@ -128,7 +128,7 @@ function sliderField(id, label, min, max, step, value, fmt = (v) => v)
 function bindSliderReadout(id, fmt = (v) => v)
 ```
 
-[Source](../../../../../frontend/js/app.js#L223-L320)
+[Source](../../../../../frontend/js/app.js#L224-L321)
 
 ## `bindSliderReadout.updateReadout`
 
@@ -136,7 +136,7 @@ function bindSliderReadout(id, fmt = (v) => v)
 updateReadout = (num)
 ```
 
-[Source](../../../../../frontend/js/app.js#L234-L236)
+[Source](../../../../../frontend/js/app.js#L235-L237)
 
 ## `bindSliderReadout.commitNum`
 
@@ -144,7 +144,7 @@ updateReadout = (num)
 commitNum = (strict)
 ```
 
-[Source](../../../../../frontend/js/app.js#L251-L295)
+[Source](../../../../../frontend/js/app.js#L252-L296)
 
 ## `buildCurrentLocalMaskSpec`
 
@@ -152,7 +152,7 @@ commitNum = (strict)
 function buildCurrentLocalMaskSpec()
 ```
 
-[Source](../../../../../frontend/js/app.js#L322-L353)
+[Source](../../../../../frontend/js/app.js#L323-L354)
 
 ## `applyCurrentLocalMask`
 
@@ -160,7 +160,7 @@ function buildCurrentLocalMaskSpec()
 async function applyCurrentLocalMask(showOverlayOverride = null)
 ```
 
-[Source](../../../../../frontend/js/app.js#L355-L390)
+[Source](../../../../../frontend/js/app.js#L356-L391)
 
 ## `syncDocLocalMaskToStore`
 
@@ -168,7 +168,7 @@ async function applyCurrentLocalMask(showOverlayOverride = null)
 function syncDocLocalMaskToStore(doc)
 ```
 
-[Source](../../../../../frontend/js/app.js#L392-L424)
+[Source](../../../../../frontend/js/app.js#L393-L425)
 
 ## `refreshWorkspace`
 
@@ -176,7 +176,7 @@ function syncDocLocalMaskToStore(doc)
 async function refreshWorkspace(fitIfNewDoc = false)
 ```
 
-[Source](../../../../../frontend/js/app.js#L428-L495)
+[Source](../../../../../frontend/js/app.js#L429-L496)
 
 ## `renderExifCard`
 
@@ -184,7 +184,7 @@ async function refreshWorkspace(fitIfNewDoc = false)
 function renderExifCard()
 ```
 
-[Source](../../../../../frontend/js/app.js#L497-L613)
+[Source](../../../../../frontend/js/app.js#L498-L614)
 
 ## `renderSnapshots`
 
@@ -192,7 +192,7 @@ function renderExifCard()
 function renderSnapshots()
 ```
 
-[Source](../../../../../frontend/js/app.js#L615-L699)
+[Source](../../../../../frontend/js/app.js#L616-L700)
 
 ## `syncManualStfControls`
 
@@ -200,7 +200,7 @@ function renderSnapshots()
 function syncManualStfControls()
 ```
 
-[Source](../../../../../frontend/js/app.js#L701-L745)
+[Source](../../../../../frontend/js/app.js#L702-L746)
 
 ## `syncGpuAdjustControls`
 
@@ -208,7 +208,7 @@ function syncManualStfControls()
 function syncGpuAdjustControls()
 ```
 
-[Source](../../../../../frontend/js/app.js#L747-L773)
+[Source](../../../../../frontend/js/app.js#L748-L774)
 
 ## `renderDbeSampleCount`
 
@@ -216,7 +216,7 @@ function syncGpuAdjustControls()
 function renderDbeSampleCount()
 ```
 
-[Source](../../../../../frontend/js/app.js#L775-L782)
+[Source](../../../../../frontend/js/app.js#L776-L783)
 
 ## `updateTopbarControls`
 
@@ -224,7 +224,7 @@ function renderDbeSampleCount()
 function updateTopbarControls()
 ```
 
-[Source](../../../../../frontend/js/app.js#L784-L896)
+[Source](../../../../../frontend/js/app.js#L785-L897)
 
 ## `selectProcess`
 
@@ -232,7 +232,7 @@ function updateTopbarControls()
 function selectProcess(pid)
 ```
 
-[Source](../../../../../frontend/js/app.js#L898-L914)
+[Source](../../../../../frontend/js/app.js#L899-L915)
 
 ## `renderPresetCards`
 
@@ -240,7 +240,7 @@ function selectProcess(pid)
 function renderPresetCards()
 ```
 
-[Source](../../../../../frontend/js/app.js#L916-L983)
+[Source](../../../../../frontend/js/app.js#L917-L984)
 
 ## `renderStepGroup`
 
@@ -248,7 +248,7 @@ function renderPresetCards()
 function renderStepGroup(tab, stepList)
 ```
 
-[Source](../../../../../frontend/js/app.js#L985-L1032)
+[Source](../../../../../frontend/js/app.js#L986-L1033)
 
 ## `renderWorkflowStepBar`
 
@@ -256,7 +256,7 @@ function renderStepGroup(tab, stepList)
 function renderWorkflowStepBar()
 ```
 
-[Source](../../../../../frontend/js/app.js#L1034-L1075)
+[Source](../../../../../frontend/js/app.js#L1035-L1076)
 
 ## `currentPipelineStep`
 
@@ -264,7 +264,7 @@ function renderWorkflowStepBar()
 function currentPipelineStep()
 ```
 
-[Source](../../../../../frontend/js/app.js#L1092-L1097)
+[Source](../../../../../frontend/js/app.js#L1093-L1098)
 
 ## `renderPipelineRail`
 
@@ -272,7 +272,7 @@ function currentPipelineStep()
 function renderPipelineRail()
 ```
 
-[Source](../../../../../frontend/js/app.js#L1099-L1128)
+[Source](../../../../../frontend/js/app.js#L1100-L1129)
 
 ## `renderPipelineRail.center`
 
@@ -280,7 +280,7 @@ function renderPipelineRail()
 center = (b)
 ```
 
-[Source](../../../../../frontend/js/app.js#L1115)
+[Source](../../../../../frontend/js/app.js#L1116)
 
 ## `categoryForTool`
 
@@ -288,7 +288,7 @@ center = (b)
 function categoryForTool(pid)
 ```
 
-[Source](../../../../../frontend/js/app.js#L1130-L1132)
+[Source](../../../../../frontend/js/app.js#L1131-L1133)
 
 ## `syncSheetHeader`
 
@@ -298,7 +298,7 @@ function syncSheetHeader()
 
 > Sheet header: which pipeline step this is, a way to the alternatives, and the next step.
 
-[Source](../../../../../frontend/js/app.js#L1135-L1159)
+[Source](../../../../../frontend/js/app.js#L1136-L1160)
 
 ## `currentSheetMask`
 
@@ -306,7 +306,7 @@ function syncSheetHeader()
 function currentSheetMask(doc)
 ```
 
-[Source](../../../../../frontend/js/app.js#L1173-L1179)
+[Source](../../../../../frontend/js/app.js#L1174-L1180)
 
 ## `syncSheetMaskBar`
 
@@ -314,7 +314,7 @@ function currentSheetMask(doc)
 function syncSheetMaskBar()
 ```
 
-[Source](../../../../../frontend/js/app.js#L1181-L1204)
+[Source](../../../../../frontend/js/app.js#L1182-L1205)
 
 ## `runSheetMask`
 
@@ -322,7 +322,7 @@ function syncSheetMaskBar()
 async function runSheetMask(task)
 ```
 
-[Source](../../../../../frontend/js/app.js#L1206-L1234)
+[Source](../../../../../frontend/js/app.js#L1207-L1235)
 
 ## `chooseSheetMask`
 
@@ -330,7 +330,7 @@ async function runSheetMask(task)
 function chooseSheetMask(id, invertOverride = null)
 ```
 
-[Source](../../../../../frontend/js/app.js#L1236-L1283)
+[Source](../../../../../frontend/js/app.js#L1237-L1284)
 
 ## `chooseSheetMask.queuedSheetMaskAction`
 
@@ -338,7 +338,7 @@ function chooseSheetMask(id, invertOverride = null)
 queuedSheetMaskAction = ()
 ```
 
-[Source](../../../../../frontend/js/app.js#L1238)
+[Source](../../../../../frontend/js/app.js#L1239)
 
 ## `setSheetMaskOption`
 
@@ -346,7 +346,7 @@ queuedSheetMaskAction = ()
 function setSheetMaskOption(option, value)
 ```
 
-[Source](../../../../../frontend/js/app.js#L1285-L1296)
+[Source](../../../../../frontend/js/app.js#L1286-L1297)
 
 ## `setSheetMaskOption.queuedSheetMaskAction`
 
@@ -354,7 +354,7 @@ function setSheetMaskOption(option, value)
 queuedSheetMaskAction = ()
 ```
 
-[Source](../../../../../frontend/js/app.js#L1287)
+[Source](../../../../../frontend/js/app.js#L1288)
 
 ## `openAlternatives`
 
@@ -362,7 +362,7 @@ queuedSheetMaskAction = ()
 function openAlternatives()
 ```
 
-[Source](../../../../../frontend/js/app.js#L1298-L1306)
+[Source](../../../../../frontend/js/app.js#L1299-L1307)
 
 ## `setSheetOpen`
 
@@ -370,7 +370,7 @@ function openAlternatives()
 function setSheetOpen(open)
 ```
 
-[Source](../../../../../frontend/js/app.js#L1308-L1310)
+[Source](../../../../../frontend/js/app.js#L1309-L1311)
 
 ## `openPipelineStep`
 
@@ -378,7 +378,7 @@ function setSheetOpen(open)
 function openPipelineStep(id)
 ```
 
-[Source](../../../../../frontend/js/app.js#L1312-L1331)
+[Source](../../../../../frontend/js/app.js#L1313-L1332)
 
 ## `openToolFromAnywhere`
 
@@ -386,7 +386,7 @@ function openPipelineStep(id)
 function openToolFromAnywhere(pid)
 ```
 
-[Source](../../../../../frontend/js/app.js#L1333-L1345)
+[Source](../../../../../frontend/js/app.js#L1334-L1346)
 
 ## `setLibraryOpen`
 
@@ -394,7 +394,7 @@ function openToolFromAnywhere(pid)
 function setLibraryOpen(open)
 ```
 
-[Source](../../../../../frontend/js/app.js#L1347-L1361)
+[Source](../../../../../frontend/js/app.js#L1348-L1362)
 
 ## `setFocusMode`
 
@@ -402,7 +402,7 @@ function setLibraryOpen(open)
 function setFocusMode(on)
 ```
 
-[Source](../../../../../frontend/js/app.js#L1363-L1380)
+[Source](../../../../../frontend/js/app.js#L1364-L1381)
 
 ## `syncShellMetrics`
 
@@ -410,7 +410,7 @@ function setFocusMode(on)
 function syncShellMetrics()
 ```
 
-[Source](../../../../../frontend/js/app.js#L1382-L1392)
+[Source](../../../../../frontend/js/app.js#L1383-L1393)
 
 ## `paletteCommands`
 
@@ -418,7 +418,7 @@ function syncShellMetrics()
 function paletteCommands()
 ```
 
-[Source](../../../../../frontend/js/app.js#L1394-L1508)
+[Source](../../../../../frontend/js/app.js#L1395-L1509)
 
 ## `paletteCommands.run`
 
@@ -426,7 +426,7 @@ function paletteCommands()
 run: ()
 ```
 
-[Source](../../../../../frontend/js/app.js#L1403) · [Call site in test_fits_regressions.py](../../../../../backend/tests/test_fits_regressions.py#L40) · [Call site in test_v115.py](../../../../../backend/tests/test_v115.py#L42) · [Call site in test_v2.py](../../../../../backend/tests/test_v2.py#L195)
+[Source](../../../../../frontend/js/app.js#L1404) · [Call site in test_fits_regressions.py](../../../../../backend/tests/test_fits_regressions.py#L40) · [Call site in test_v115.py](../../../../../backend/tests/test_v115.py#L42) · [Call site in test_v2.py](../../../../../backend/tests/test_v2.py#L195)
 
 ## `paletteCommands.run`
 
@@ -434,7 +434,7 @@ run: ()
 run: ()
 ```
 
-[Source](../../../../../frontend/js/app.js#L1415-L1422) · [Call site in test_fits_regressions.py](../../../../../backend/tests/test_fits_regressions.py#L40) · [Call site in test_v115.py](../../../../../backend/tests/test_v115.py#L42) · [Call site in test_v2.py](../../../../../backend/tests/test_v2.py#L195)
+[Source](../../../../../frontend/js/app.js#L1416-L1423) · [Call site in test_fits_regressions.py](../../../../../backend/tests/test_fits_regressions.py#L40) · [Call site in test_v115.py](../../../../../backend/tests/test_v115.py#L42) · [Call site in test_v2.py](../../../../../backend/tests/test_v2.py#L195)
 
 ## `paletteCommands.click`
 
@@ -442,15 +442,7 @@ run: ()
 click = (id)
 ```
 
-[Source](../../../../../frontend/js/app.js#L1427)
-
-## `paletteCommands.run`
-
-```javascript
-run: ()
-```
-
-[Source](../../../../../frontend/js/app.js#L1436) · [Call site in test_fits_regressions.py](../../../../../backend/tests/test_fits_regressions.py#L40) · [Call site in test_v115.py](../../../../../backend/tests/test_v115.py#L42) · [Call site in test_v2.py](../../../../../backend/tests/test_v2.py#L195)
+[Source](../../../../../frontend/js/app.js#L1428)
 
 ## `paletteCommands.run`
 
@@ -482,15 +474,7 @@ run: ()
 run: ()
 ```
 
-[Source](../../../../../frontend/js/app.js#L1452-L1461) · [Call site in test_fits_regressions.py](../../../../../backend/tests/test_fits_regressions.py#L40) · [Call site in test_v115.py](../../../../../backend/tests/test_v115.py#L42) · [Call site in test_v2.py](../../../../../backend/tests/test_v2.py#L195)
-
-## `paletteCommands.enabled`
-
-```javascript
-enabled: ()
-```
-
-[Source](../../../../../frontend/js/app.js#L1472)
+[Source](../../../../../frontend/js/app.js#L1440) · [Call site in test_fits_regressions.py](../../../../../backend/tests/test_fits_regressions.py#L40) · [Call site in test_v115.py](../../../../../backend/tests/test_v115.py#L42) · [Call site in test_v2.py](../../../../../backend/tests/test_v2.py#L195)
 
 ## `paletteCommands.run`
 
@@ -498,7 +482,7 @@ enabled: ()
 run: ()
 ```
 
-[Source](../../../../../frontend/js/app.js#L1474) · [Call site in test_fits_regressions.py](../../../../../backend/tests/test_fits_regressions.py#L40) · [Call site in test_v115.py](../../../../../backend/tests/test_v115.py#L42) · [Call site in test_v2.py](../../../../../backend/tests/test_v2.py#L195)
+[Source](../../../../../frontend/js/app.js#L1453-L1462) · [Call site in test_fits_regressions.py](../../../../../backend/tests/test_fits_regressions.py#L40) · [Call site in test_v115.py](../../../../../backend/tests/test_v115.py#L42) · [Call site in test_v2.py](../../../../../backend/tests/test_v2.py#L195)
 
 ## `paletteCommands.enabled`
 
@@ -506,15 +490,7 @@ run: ()
 enabled: ()
 ```
 
-[Source](../../../../../frontend/js/app.js#L1481-L1484)
-
-## `paletteCommands.enabled`
-
-```javascript
-enabled: ()
-```
-
-[Source](../../../../../frontend/js/app.js#L1493-L1496)
+[Source](../../../../../frontend/js/app.js#L1473)
 
 ## `paletteCommands.run`
 
@@ -522,7 +498,23 @@ enabled: ()
 run: ()
 ```
 
-[Source](../../../../../frontend/js/app.js#L1500) · [Call site in test_fits_regressions.py](../../../../../backend/tests/test_fits_regressions.py#L40) · [Call site in test_v115.py](../../../../../backend/tests/test_v115.py#L42) · [Call site in test_v2.py](../../../../../backend/tests/test_v2.py#L195)
+[Source](../../../../../frontend/js/app.js#L1475) · [Call site in test_fits_regressions.py](../../../../../backend/tests/test_fits_regressions.py#L40) · [Call site in test_v115.py](../../../../../backend/tests/test_v115.py#L42) · [Call site in test_v2.py](../../../../../backend/tests/test_v2.py#L195)
+
+## `paletteCommands.enabled`
+
+```javascript
+enabled: ()
+```
+
+[Source](../../../../../frontend/js/app.js#L1482-L1485)
+
+## `paletteCommands.enabled`
+
+```javascript
+enabled: ()
+```
+
+[Source](../../../../../frontend/js/app.js#L1494-L1497)
 
 ## `paletteCommands.run`
 
@@ -564,13 +556,21 @@ run: ()
 
 [Source](../../../../../frontend/js/app.js#L1505) · [Call site in test_fits_regressions.py](../../../../../backend/tests/test_fits_regressions.py#L40) · [Call site in test_v115.py](../../../../../backend/tests/test_v115.py#L42) · [Call site in test_v2.py](../../../../../backend/tests/test_v2.py#L195)
 
+## `paletteCommands.run`
+
+```javascript
+run: ()
+```
+
+[Source](../../../../../frontend/js/app.js#L1506) · [Call site in test_fits_regressions.py](../../../../../backend/tests/test_fits_regressions.py#L40) · [Call site in test_v115.py](../../../../../backend/tests/test_v115.py#L42) · [Call site in test_v2.py](../../../../../backend/tests/test_v2.py#L195)
+
 ## `resolveDynamicPaletteCommands`
 
 ```javascript
 function resolveDynamicPaletteCommands(query)
 ```
 
-[Source](../../../../../frontend/js/app.js#L1510-L1597)
+[Source](../../../../../frontend/js/app.js#L1511-L1598)
 
 ## `resolveDynamicPaletteCommands.run`
 
@@ -578,7 +578,7 @@ function resolveDynamicPaletteCommands(query)
 run: ()
 ```
 
-[Source](../../../../../frontend/js/app.js#L1526-L1544) · [Call site in test_fits_regressions.py](../../../../../backend/tests/test_fits_regressions.py#L40) · [Call site in test_v115.py](../../../../../backend/tests/test_v115.py#L42) · [Call site in test_v2.py](../../../../../backend/tests/test_v2.py#L195)
+[Source](../../../../../frontend/js/app.js#L1527-L1545) · [Call site in test_fits_regressions.py](../../../../../backend/tests/test_fits_regressions.py#L40) · [Call site in test_v115.py](../../../../../backend/tests/test_v115.py#L42) · [Call site in test_v2.py](../../../../../backend/tests/test_v2.py#L195)
 
 ## `resolveDynamicPaletteCommands.run`
 
@@ -586,7 +586,7 @@ run: ()
 run: ()
 ```
 
-[Source](../../../../../frontend/js/app.js#L1560-L1570) · [Call site in test_fits_regressions.py](../../../../../backend/tests/test_fits_regressions.py#L40) · [Call site in test_v115.py](../../../../../backend/tests/test_v115.py#L42) · [Call site in test_v2.py](../../../../../backend/tests/test_v2.py#L195)
+[Source](../../../../../frontend/js/app.js#L1561-L1571) · [Call site in test_fits_regressions.py](../../../../../backend/tests/test_fits_regressions.py#L40) · [Call site in test_v115.py](../../../../../backend/tests/test_v115.py#L42) · [Call site in test_v2.py](../../../../../backend/tests/test_v2.py#L195)
 
 ## `resolveDynamicPaletteCommands.run`
 
@@ -594,7 +594,7 @@ run: ()
 run: async ()
 ```
 
-[Source](../../../../../frontend/js/app.js#L1585-L1593) · [Call site in test_fits_regressions.py](../../../../../backend/tests/test_fits_regressions.py#L40) · [Call site in test_v115.py](../../../../../backend/tests/test_v115.py#L42) · [Call site in test_v2.py](../../../../../backend/tests/test_v2.py#L195)
+[Source](../../../../../frontend/js/app.js#L1586-L1594) · [Call site in test_fits_regressions.py](../../../../../backend/tests/test_fits_regressions.py#L40) · [Call site in test_v115.py](../../../../../backend/tests/test_v115.py#L42) · [Call site in test_v2.py](../../../../../backend/tests/test_v2.py#L195)
 
 ## `initGlobalShortcuts`
 
@@ -602,7 +602,7 @@ run: async ()
 function initGlobalShortcuts()
 ```
 
-[Source](../../../../../frontend/js/app.js#L1599-L1730)
+[Source](../../../../../frontend/js/app.js#L1600-L1765)
 
 ## `initCanvasShell`
 
@@ -610,7 +610,7 @@ function initGlobalShortcuts()
 function initCanvasShell()
 ```
 
-[Source](../../../../../frontend/js/app.js#L1732-L1770)
+[Source](../../../../../frontend/js/app.js#L1767-L1805)
 
 ## `initCanvasShell.onRun`
 
@@ -618,7 +618,7 @@ function initCanvasShell()
 onRun: (cmd)
 ```
 
-[Source](../../../../../frontend/js/app.js#L1736)
+[Source](../../../../../frontend/js/app.js#L1771)
 
 ## `applyWorkspaceTab`
 
@@ -626,7 +626,7 @@ onRun: (cmd)
 function applyWorkspaceTab(tab, persist = true)
 ```
 
-[Source](../../../../../frontend/js/app.js#L1772-L1806)
+[Source](../../../../../frontend/js/app.js#L1807-L1841)
 
 ## `openQualityModal`
 
@@ -634,7 +634,7 @@ function applyWorkspaceTab(tab, persist = true)
 async function openQualityModal(docId)
 ```
 
-[Source](../../../../../frontend/js/app.js#L1808-L1864)
+[Source](../../../../../frontend/js/app.js#L1843-L1899)
 
 ## `selectWorkspaceDocument`
 
@@ -642,7 +642,7 @@ async function openQualityModal(docId)
 async function selectWorkspaceDocument(id)
 ```
 
-[Source](../../../../../frontend/js/app.js#L1866-L1875)
+[Source](../../../../../frontend/js/app.js#L1901-L1910)
 
 ## `closeWorkspaceDocument`
 
@@ -650,7 +650,7 @@ async function selectWorkspaceDocument(id)
 async function closeWorkspaceDocument(id)
 ```
 
-[Source](../../../../../frontend/js/app.js#L1877-L1886)
+[Source](../../../../../frontend/js/app.js#L1912-L1921)
 
 ## `renderCanvasDocTabs`
 
@@ -658,7 +658,7 @@ async function closeWorkspaceDocument(id)
 function renderCanvasDocTabs()
 ```
 
-[Source](../../../../../frontend/js/app.js#L1888-L1932)
+[Source](../../../../../frontend/js/app.js#L1923-L1967)
 
 ## `renderDocuments`
 
@@ -666,7 +666,7 @@ function renderCanvasDocTabs()
 function renderDocuments()
 ```
 
-[Source](../../../../../frontend/js/app.js#L1934-L1938)
+[Source](../../../../../frontend/js/app.js#L1969-L1973)
 
 ## `renderReviewImages`
 
@@ -674,7 +674,7 @@ function renderDocuments()
 function renderReviewImages()
 ```
 
-[Source](../../../../../frontend/js/app.js#L1940-L1971)
+[Source](../../../../../frontend/js/app.js#L1975-L2006)
 
 ## `initReviewImages`
 
@@ -682,7 +682,7 @@ function renderReviewImages()
 function initReviewImages()
 ```
 
-[Source](../../../../../frontend/js/app.js#L1973-L1996)
+[Source](../../../../../frontend/js/app.js#L2008-L2031)
 
 ## `openEditStepModal`
 
@@ -690,7 +690,7 @@ function initReviewImages()
 function openEditStepModal(doc, entry)
 ```
 
-[Source](../../../../../frontend/js/app.js#L1998-L2061)
+[Source](../../../../../frontend/js/app.js#L2033-L2096)
 
 ## `renderHistory`
 
@@ -698,7 +698,7 @@ function openEditStepModal(doc, entry)
 function renderHistory()
 ```
 
-[Source](../../../../../frontend/js/app.js#L2063-L2141)
+[Source](../../../../../frontend/js/app.js#L2098-L2176)
 
 ## `renderProcessExplorer`
 
@@ -706,7 +706,7 @@ function renderHistory()
 function renderProcessExplorer(resetScroll = false)
 ```
 
-[Source](../../../../../frontend/js/app.js#L2143-L2247)
+[Source](../../../../../frontend/js/app.js#L2178-L2282)
 
 ## `renderProcessExplorer.renderItems`
 
@@ -714,7 +714,7 @@ function renderProcessExplorer(resetScroll = false)
 renderItems = (section, title, items)
 ```
 
-[Source](../../../../../frontend/js/app.js#L2175-L2213)
+[Source](../../../../../frontend/js/app.js#L2210-L2248)
 
 ## `initProcessLibrary`
 
@@ -722,7 +722,7 @@ renderItems = (section, title, items)
 function initProcessLibrary()
 ```
 
-[Source](../../../../../frontend/js/app.js#L2249-L2286)
+[Source](../../../../../frontend/js/app.js#L2284-L2321)
 
 ## `execProcess`
 
@@ -730,7 +730,7 @@ function initProcessLibrary()
 async function execProcess(btnEl, endpoint, payload, postCb)
 ```
 
-[Source](../../../../../frontend/js/app.js#L2288-L2327)
+[Source](../../../../../frontend/js/app.js#L2323-L2362)
 
 ## `roiSelectorBlock`
 
@@ -738,7 +738,7 @@ async function execProcess(btnEl, endpoint, payload, postCb)
 function roiSelectorBlock()
 ```
 
-[Source](../../../../../frontend/js/app.js#L2329-L2342)
+[Source](../../../../../frontend/js/app.js#L2364-L2377)
 
 ## `bindRoiButtons`
 
@@ -746,7 +746,7 @@ function roiSelectorBlock()
 function bindRoiButtons()
 ```
 
-[Source](../../../../../frontend/js/app.js#L2344-L2358)
+[Source](../../../../../frontend/js/app.js#L2379-L2393)
 
 ## `renderInspector`
 
@@ -754,7 +754,7 @@ function bindRoiButtons()
 function renderInspector()
 ```
 
-[Source](../../../../../frontend/js/app.js#L2360-L5045)
+[Source](../../../../../frontend/js/app.js#L2395-L5100)
 
 ## `renderInspector.drawSpfcChart`
 
@@ -762,7 +762,7 @@ function renderInspector()
 drawSpfcChart = (info)
 ```
 
-[Source](../../../../../frontend/js/app.js#L2688-L2723)
+[Source](../../../../../frontend/js/app.js#L2723-L2758)
 
 ## `renderInspector.drawSpfcChart.sx`
 
@@ -770,7 +770,7 @@ drawSpfcChart = (info)
 sx = (v)
 ```
 
-[Source](../../../../../frontend/js/app.js#L2709)
+[Source](../../../../../frontend/js/app.js#L2744)
 
 ## `renderInspector.drawSpfcChart.sy`
 
@@ -778,7 +778,7 @@ sx = (v)
 sy = (v)
 ```
 
-[Source](../../../../../frontend/js/app.js#L2710)
+[Source](../../../../../frontend/js/app.js#L2745)
 
 ## `renderInspector.refreshDbStats`
 
@@ -786,7 +786,7 @@ sy = (v)
 refreshDbStats = async ()
 ```
 
-[Source](../../../../../frontend/js/app.js#L3487-L3493)
+[Source](../../../../../frontend/js/app.js#L3522-L3528)
 
 ## `renderInspector.parsePair`
 
@@ -794,7 +794,7 @@ refreshDbStats = async ()
 parsePair = (txt)
 ```
 
-[Source](../../../../../frontend/js/app.js#L4202-L4207)
+[Source](../../../../../frontend/js/app.js#L4237-L4242)
 
 ## `renderInspector.setSliderVal`
 
@@ -802,7 +802,7 @@ parsePair = (txt)
 setSliderVal = (id, val)
 ```
 
-[Source](../../../../../frontend/js/app.js#L4797-L4808)
+[Source](../../../../../frontend/js/app.js#L4844-L4855)
 
 ## `renderInspector.renderCondSliders`
 
@@ -810,7 +810,7 @@ setSliderVal = (id, val)
 renderCondSliders = (p)
 ```
 
-[Source](../../../../../frontend/js/app.js#L4809-L4828)
+[Source](../../../../../frontend/js/app.js#L4856-L4875)
 
 ## `renderInspector.readCondVecFromUi`
 
@@ -818,7 +818,7 @@ renderCondSliders = (p)
 readCondVecFromUi = ()
 ```
 
-[Source](../../../../../frontend/js/app.js#L4829-L4838)
+[Source](../../../../../frontend/js/app.js#L4876-L4885)
 
 ## `renderInspector.applyProfileToUi`
 
@@ -826,7 +826,7 @@ readCondVecFromUi = ()
 applyProfileToUi = (profKey)
 ```
 
-[Source](../../../../../frontend/js/app.js#L4853-L4875)
+[Source](../../../../../frontend/js/app.js#L4900-L4927)
 
 ## `renderInspector.refreshAiStatus`
 
@@ -834,7 +834,7 @@ applyProfileToUi = (profKey)
 refreshAiStatus = async ()
 ```
 
-[Source](../../../../../frontend/js/app.js#L4880-L4927)
+[Source](../../../../../frontend/js/app.js#L4932-L4979)
 
 ## `renderSchemaInspector`
 
@@ -842,7 +842,7 @@ refreshAiStatus = async ()
 function renderSchemaInspector(spec, titleEl, body, doc)
 ```
 
-[Source](../../../../../frontend/js/app.js#L5047-L5209)
+[Source](../../../../../frontend/js/app.js#L5102-L5264)
 
 ## `renderSchemaInspector.readParams`
 
@@ -850,7 +850,7 @@ function renderSchemaInspector(spec, titleEl, body, doc)
 readParams = ()
 ```
 
-[Source](../../../../../frontend/js/app.js#L5095-L5106)
+[Source](../../../../../frontend/js/app.js#L5150-L5161)
 
 ## `renderSchemaInspector.triggerPreview`
 
@@ -858,7 +858,7 @@ readParams = ()
 triggerPreview = ()
 ```
 
-[Source](../../../../../frontend/js/app.js#L5108-L5139)
+[Source](../../../../../frontend/js/app.js#L5163-L5194)
 
 ## `initWorkflowDemo`
 
@@ -866,7 +866,7 @@ triggerPreview = ()
 function initWorkflowDemo()
 ```
 
-[Source](../../../../../frontend/js/app.js#L5211-L5296)
+[Source](../../../../../frontend/js/app.js#L5266-L5351)
 
 ## `initWorkflowDemo.showStep`
 
@@ -874,7 +874,7 @@ function initWorkflowDemo()
 showStep = (index)
 ```
 
-[Source](../../../../../frontend/js/app.js#L5226-L5241)
+[Source](../../../../../frontend/js/app.js#L5281-L5296)
 
 ## `initWorkflowDemo.loadDemo`
 
@@ -882,7 +882,7 @@ showStep = (index)
 loadDemo = async ()
 ```
 
-[Source](../../../../../frontend/js/app.js#L5278-L5294)
+[Source](../../../../../frontend/js/app.js#L5333-L5349)
 
 ## `handleFileUploads`
 
@@ -890,7 +890,7 @@ loadDemo = async ()
 async function handleFileUploads(files)
 ```
 
-[Source](../../../../../frontend/js/app.js#L5298-L5310)
+[Source](../../../../../frontend/js/app.js#L5353-L5365)
 
 ## `initWorkflowAndRecipes`
 
@@ -898,7 +898,7 @@ async function handleFileUploads(files)
 function initWorkflowAndRecipes()
 ```
 
-[Source](../../../../../frontend/js/app.js#L5312-L5654)
+[Source](../../../../../frontend/js/app.js#L5367-L5725)
 
 ## `setWorkbenchDock`
 
@@ -906,7 +906,7 @@ function initWorkflowAndRecipes()
 function setWorkbenchDock(side, open)
 ```
 
-[Source](../../../../../frontend/js/app.js#L5656-L5679)
+[Source](../../../../../frontend/js/app.js#L5727-L5750)
 
 ## `showDbeCanvas`
 
@@ -914,7 +914,7 @@ function setWorkbenchDock(side, open)
 function showDbeCanvas()
 ```
 
-[Source](../../../../../frontend/js/app.js#L5681-L5684)
+[Source](../../../../../frontend/js/app.js#L5752-L5755)
 
 ## `selectReviewTab`
 
@@ -922,7 +922,7 @@ function showDbeCanvas()
 function selectReviewTab(name)
 ```
 
-[Source](../../../../../frontend/js/app.js#L5686-L5695)
+[Source](../../../../../frontend/js/app.js#L5757-L5766)
 
 ## `bindTabKeys`
 
@@ -930,7 +930,7 @@ function selectReviewTab(name)
 function bindTabKeys(tablist)
 ```
 
-[Source](../../../../../frontend/js/app.js#L5697-L5709)
+[Source](../../../../../frontend/js/app.js#L5768-L5780)
 
 ## `bindToolbarMenu`
 
@@ -938,7 +938,7 @@ function bindTabKeys(tablist)
 function bindToolbarMenu(triggerId)
 ```
 
-[Source](../../../../../frontend/js/app.js#L5711-L5736)
+[Source](../../../../../frontend/js/app.js#L5782-L5807)
 
 ## `bindToolbarMenu.setOpen`
 
@@ -946,7 +946,7 @@ function bindToolbarMenu(triggerId)
 setOpen = (open)
 ```
 
-[Source](../../../../../frontend/js/app.js#L5714-L5717)
+[Source](../../../../../frontend/js/app.js#L5785-L5788)
 
 ## `initTopbarAndShortcuts`
 
@@ -954,7 +954,7 @@ setOpen = (open)
 function initTopbarAndShortcuts()
 ```
 
-[Source](../../../../../frontend/js/app.js#L5738-L6238)
+[Source](../../../../../frontend/js/app.js#L5809-L6309)
 
 ## `initTopbarAndShortcuts.pushManualStf`
 
@@ -964,7 +964,7 @@ pushManualStf = ()
 
 > Zero-round-trip 60+ FPS WebGL2 STF slider evaluation + background debounced state sync
 
-[Source](../../../../../frontend/js/app.js#L5999-L6063)
+[Source](../../../../../frontend/js/app.js#L6070-L6134)
 
 ## `initTopbarAndShortcuts.pushGpuAdjust`
 
@@ -974,7 +974,7 @@ pushGpuAdjust = ()
 
 > WebGL2 Real-Time Display Adjustments (EV / WB Temp / Tint / Contrast)
 
-[Source](../../../../../frontend/js/app.js#L6082-L6097)
+[Source](../../../../../frontend/js/app.js#L6153-L6168)
 
 ## `initTopbarAndShortcuts.updateExportControls`
 
@@ -982,7 +982,7 @@ pushGpuAdjust = ()
 updateExportControls = ()
 ```
 
-[Source](../../../../../frontend/js/app.js#L6172-L6179)
+[Source](../../../../../frontend/js/app.js#L6243-L6250)
 
 ## `initTopbarAndShortcuts.closeExport`
 
@@ -990,7 +990,7 @@ updateExportControls = ()
 closeExport = ()
 ```
 
-[Source](../../../../../frontend/js/app.js#L6180-L6183)
+[Source](../../../../../frontend/js/app.js#L6251-L6254)
 
 ## `bootstrap`
 
@@ -998,7 +998,7 @@ closeExport = ()
 async function bootstrap()
 ```
 
-[Source](../../../../../frontend/js/app.js#L6240-L6433)
+[Source](../../../../../frontend/js/app.js#L6311-L6509)
 
 ## `bootstrap.window.__astrolabRefreshWorkspace`
 
@@ -1006,7 +1006,7 @@ async function bootstrap()
 window.__astrolabRefreshWorkspace = async (fit = false, focusDocId = null)
 ```
 
-[Source](../../../../../frontend/js/app.js#L6363-L6373)
+[Source](../../../../../frontend/js/app.js#L6435-L6448)
 
 ## `bootstrap.window.__astrolabDispatchCommand`
 
@@ -1014,7 +1014,7 @@ window.__astrolabRefreshWorkspace = async (fit = false, focusDocId = null)
 window.__astrolabDispatchCommand = (action)
 ```
 
-[Source](../../../../../frontend/js/app.js#L6374-L6396)
+[Source](../../../../../frontend/js/app.js#L6449-L6471)
 
 ## `bootstrap.window.__astrolabDispatchCommand."save-project"`
 
@@ -1022,7 +1022,7 @@ window.__astrolabDispatchCommand = (action)
 "save-project": ()
 ```
 
-[Source](../../../../../frontend/js/app.js#L6383)
+[Source](../../../../../frontend/js/app.js#L6458)
 
 ## `bootstrap.window.__astrolabDispatchCommand.export`
 
@@ -1030,7 +1030,7 @@ window.__astrolabDispatchCommand = (action)
 export: ()
 ```
 
-[Source](../../../../../frontend/js/app.js#L6384) · [Call site in test_delivery_regressions.py](../../../../../backend/tests/test_delivery_regressions.py#L89)
+[Source](../../../../../frontend/js/app.js#L6459) · [Call site in test_delivery_regressions.py](../../../../../backend/tests/test_delivery_regressions.py#L89)
 
 ## `bootstrap.window.__astrolabDispatchCommand.undo`
 
@@ -1038,7 +1038,7 @@ export: ()
 undo: ()
 ```
 
-[Source](../../../../../frontend/js/app.js#L6385) · [Call site in test_v55.py](../../../../../backend/tests/test_v55.py#L123)
+[Source](../../../../../frontend/js/app.js#L6460) · [Call site in test_v55.py](../../../../../backend/tests/test_v55.py#L123)
 
 ## `bootstrap.window.__astrolabDispatchCommand.redo`
 
@@ -1046,7 +1046,7 @@ undo: ()
 redo: ()
 ```
 
-[Source](../../../../../frontend/js/app.js#L6386)
+[Source](../../../../../frontend/js/app.js#L6461)
 
 ## `bootstrap.window.__astrolabDispatchCommand."command-palette"`
 
@@ -1054,7 +1054,7 @@ redo: ()
 "command-palette": ()
 ```
 
-[Source](../../../../../frontend/js/app.js#L6387)
+[Source](../../../../../frontend/js/app.js#L6462)
 
 ## `bootstrap.window.__astrolabDispatchCommand."zoom-fit"`
 
@@ -1062,7 +1062,7 @@ redo: ()
 "zoom-fit": ()
 ```
 
-[Source](../../../../../frontend/js/app.js#L6388)
+[Source](../../../../../frontend/js/app.js#L6463)
 
 ## `bootstrap.window.__astrolabDispatchCommand."zoom-100"`
 
@@ -1070,7 +1070,7 @@ redo: ()
 "zoom-100": ()
 ```
 
-[Source](../../../../../frontend/js/app.js#L6389)
+[Source](../../../../../frontend/js/app.js#L6464)
 
 ## `bootstrap.window.__astrolabDispatchCommand."toggle-stf"`
 
@@ -1078,7 +1078,7 @@ redo: ()
 "toggle-stf": ()
 ```
 
-[Source](../../../../../frontend/js/app.js#L6390)
+[Source](../../../../../frontend/js/app.js#L6465)
 
 ## `bootstrap.window.__astrolabDispatchCommand."toggle-guided-mode"`
 
@@ -1086,7 +1086,7 @@ redo: ()
 "toggle-guided-mode": ()
 ```
 
-[Source](../../../../../frontend/js/app.js#L6391)
+[Source](../../../../../frontend/js/app.js#L6466)
 
 ## `bootstrap.window.__astrolabDispatchCommand."cancel-job"`
 
@@ -1094,4 +1094,4 @@ redo: ()
 "cancel-job": ()
 ```
 
-[Source](../../../../../frontend/js/app.js#L6392)
+[Source](../../../../../frontend/js/app.js#L6467)

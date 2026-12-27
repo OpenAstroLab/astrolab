@@ -27,6 +27,7 @@ class JobContext:
     job_id: str
     cancel_event: threading.Event
     _on_progress: Callable[[float, str, str], None]
+    _on_begin_commit: Callable[[], None] | None = None
 
     @property
     def is_cancelled(self) -> bool:
@@ -36,6 +37,13 @@ class JobContext:
         """Raise JobCancelledError immediately if cancellation was requested."""
         if self.cancel_event.is_set():
             raise JobCancelledError(f"任务已取消 ({self.job_id})")
+
+    def begin_commit(self) -> None:
+        """Atomically verify non-cancellation and latch commit phase so cancel() cannot contradict a committed write."""
+        if self._on_begin_commit is not None:
+            self._on_begin_commit()
+        else:
+            self.check()
 
     def report(self, progress: float, stage: str, detail: str = "") -> None:
         """Check cancellation and push a stage progress event (0.0 .. 1.0)."""
@@ -82,6 +90,7 @@ class JobRecord:
     artifact_filename: str | None = None
     artifact_media_type: str | None = None
     cancel_event: threading.Event = field(default_factory=threading.Event)
+    commit_started: bool = False
     future: Future[Any] | None = None
     events: list[dict[str, Any]] = field(default_factory=list)
     cond: threading.Condition = field(default_factory=threading.Condition)
@@ -195,48 +204,61 @@ class JobManager:
             rec.status = "running"
             self._record_stage(rec, 0.05, "初始化计算上下文", title)
 
+            def _begin_commit() -> None:
+                with rec.cond:
+                    if rec.cancel_event.is_set() or rec.status == "cancelled":
+                        raise JobCancelledError(f"任务已取消 ({job_id})")
+                    rec.commit_started = True
+
             ctx = JobContext(
                 job_id=job_id,
                 cancel_event=rec.cancel_event,
                 _on_progress=lambda p, st, dt="": self._record_stage(rec, p, st, dt),
+                _on_begin_commit=_begin_commit,
             )
             _thread_ctx.ctx = ctx
             try:
                 ctx.check()
                 out = fn(ctx)
-                ctx.check()
-                # Guarantee at least 3 distinct stage events for SSE contract
-                if len(rec.stages_history) < 2:
-                    self._record_stage(rec, 0.65, "算子核心计算完成", "")
-                if isinstance(out, dict) and "_artifact_bytes" in out:
-                    rec.artifact_bytes = out.pop("_artifact_bytes")
-                    rec.artifact_filename = out.pop("_artifact_filename", f"{job_id}.bin")
-                    rec.artifact_media_type = out.pop("_artifact_media_type", "application/octet-stream")
-                rec.result = out
-                rec.progress = 1.0
-                rec.stage = "处理完成"
-                rec.detail = ""
-                rec.stages_history.append(
-                    {"progress": 1.0, "stage": "处理完成", "detail": "", "elapsed_ms": rec.elapsed_ms}
-                )
-                rec.status = "completed"
-                rec.finished_at = time.monotonic()
+                with rec.cond:
+                    if not rec.commit_started and (rec.cancel_event.is_set() or rec.status == "cancelled"):
+                        raise JobCancelledError(f"任务已取消 ({job_id})")
+                    # Guarantee at least 3 distinct stage events for SSE contract
+                    if len(rec.stages_history) < 2:
+                        rec.stages_history.append(
+                            {"progress": 0.65, "stage": "算子核心计算完成", "detail": "", "elapsed_ms": rec.elapsed_ms}
+                        )
+                    if isinstance(out, dict) and "_artifact_bytes" in out:
+                        rec.artifact_bytes = out.pop("_artifact_bytes")
+                        rec.artifact_filename = out.pop("_artifact_filename", f"{job_id}.bin")
+                        rec.artifact_media_type = out.pop("_artifact_media_type", "application/octet-stream")
+                    rec.result = out
+                    rec.progress = 1.0
+                    rec.stage = "处理完成"
+                    rec.detail = ""
+                    rec.stages_history.append(
+                        {"progress": 1.0, "stage": "处理完成", "detail": "", "elapsed_ms": rec.elapsed_ms}
+                    )
+                    rec.status = "completed"
+                    rec.finished_at = time.monotonic()
                 self._emit_event(rec, "completed")
             except JobCancelledError:
-                rec.artifact_bytes = None
-                rec.result = None
-                rec.status = "cancelled"
-                rec.stage = "任务已取消并释放内存"
-                rec.finished_at = time.monotonic()
+                with rec.cond:
+                    rec.artifact_bytes = None
+                    rec.result = None
+                    rec.status = "cancelled"
+                    rec.stage = "任务已取消并释放内存"
+                    rec.finished_at = time.monotonic()
                 self._emit_event(rec, "cancelled")
                 gc.collect()
             except Exception as exc:
-                rec.artifact_bytes = None
-                rec.status = "failed"
-                rec.error = str(exc)
-                rec.stage = "执行异常终止"
-                rec.detail = str(exc)
-                rec.finished_at = time.monotonic()
+                with rec.cond:
+                    rec.artifact_bytes = None
+                    rec.status = "failed"
+                    rec.error = str(exc)
+                    rec.stage = "执行异常终止"
+                    rec.detail = str(exc)
+                    rec.finished_at = time.monotonic()
                 self._emit_event(rec, "error")
                 gc.collect()
             finally:
@@ -262,27 +284,35 @@ class JobManager:
 
     def cancel(self, job_id: str, wait_timeout_s: float = 1.4) -> dict[str, Any]:
         rec = self.get(job_id)
-        rec.cancel_event.set()
-        if rec.future is not None and rec.future.cancel():
-            rec.status = "cancelled"
-            rec.stage = "排队阶段已取消"
-            rec.finished_at = time.monotonic()
+        with rec.cond:
+            if not rec.commit_started:
+                rec.cancel_event.set()
+            if rec.future is not None and not rec.commit_started and rec.future.cancel():
+                rec.status = "cancelled"
+                rec.stage = "排队阶段已取消"
+                rec.finished_at = time.monotonic()
+                emit_cancelled = True
+            else:
+                emit_cancelled = False
+        if emit_cancelled:
             self._emit_event(rec, "cancelled")
             return rec.snapshot()
 
-        # Wait briefly so cooperative worker hits checkpoint, frees arrays, and exits cleanly within SLA
+        # Wait briefly so cooperative worker hits checkpoint (or completes an already-started commit)
         deadline = time.monotonic() + max(0.05, float(wait_timeout_s))
+        emit_timeout_cancel = False
         with rec.cond:
             while rec.status in ("queued", "running") and time.monotonic() < deadline:
                 remaining = deadline - time.monotonic()
                 if remaining <= 0:
                     break
                 rec.cond.wait(timeout=min(0.05, remaining))
-
-        if rec.status in ("queued", "running"):
-            rec.status = "cancelled"
-            rec.stage = "已发送取消信号"
-            rec.finished_at = time.monotonic()
+            if rec.status in ("queued", "running") and not rec.commit_started:
+                rec.status = "cancelled"
+                rec.stage = "已发送取消信号"
+                rec.finished_at = time.monotonic()
+                emit_timeout_cancel = True
+        if emit_timeout_cancel:
             self._emit_event(rec, "cancelled")
         gc.collect()
         return rec.snapshot()

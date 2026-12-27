@@ -24,7 +24,7 @@ static NSString *resolvePythonExecutable(NSString *resDir, NSMutableDictionary<N
 - (instancetype)init
 ```
 
-[Source](../../../../macos_app/AstroLabLauncher.m#L108-L113)
+[Source](../../../../macos_app/AstroLabLauncher.m#L109-L115)
 
 ## `AstroLabAppDelegate.appShortVersion`
 
@@ -32,7 +32,7 @@ static NSString *resolvePythonExecutable(NSString *resDir, NSMutableDictionary<N
 - (NSString *)appShortVersion
 ```
 
-[Source](../../../../macos_app/AstroLabLauncher.m#L115-L118)
+[Source](../../../../macos_app/AstroLabLauncher.m#L117-L120)
 
 ## `AstroLabAppDelegate.dispatchFrontendCommand:`
 
@@ -40,7 +40,7 @@ static NSString *resolvePythonExecutable(NSString *resDir, NSMutableDictionary<N
 - (void)dispatchFrontendCommand:(NSString *)cmd
 ```
 
-[Source](../../../../macos_app/AstroLabLauncher.m#L120-L126)
+[Source](../../../../macos_app/AstroLabLauncher.m#L122-L128)
 
 ## `AstroLabAppDelegate.menuDispatchCommand:`
 
@@ -48,7 +48,7 @@ static NSString *resolvePythonExecutable(NSString *resDir, NSMutableDictionary<N
 - (void)menuDispatchCommand:(NSMenuItem *)sender
 ```
 
-[Source](../../../../macos_app/AstroLabLauncher.m#L128-L132)
+[Source](../../../../macos_app/AstroLabLauncher.m#L130-L134)
 
 ## `AstroLabAppDelegate.makeDispatchMenuItem:command:key:modifiers:`
 
@@ -56,7 +56,7 @@ static NSString *resolvePythonExecutable(NSString *resDir, NSMutableDictionary<N
 - (NSMenuItem *)makeDispatchMenuItem:(NSString *)title command:(NSString *)cmd key:(NSString *)key modifiers:(NSEventModifierFlags)mods
 ```
 
-[Source](../../../../macos_app/AstroLabLauncher.m#L134-L140)
+[Source](../../../../macos_app/AstroLabLauncher.m#L136-L142)
 
 ## `AstroLabAppDelegate.setupMenus`
 
@@ -64,7 +64,7 @@ static NSString *resolvePythonExecutable(NSString *resDir, NSMutableDictionary<N
 - (void)setupMenus
 ```
 
-[Source](../../../../macos_app/AstroLabLauncher.m#L142-L189)
+[Source](../../../../macos_app/AstroLabLauncher.m#L144-L191)
 
 ## `AstroLabAppDelegate.applicationDidFinishLaunching:`
 
@@ -72,7 +72,7 @@ static NSString *resolvePythonExecutable(NSString *resDir, NSMutableDictionary<N
 - (void)applicationDidFinishLaunching:(NSNotification *)notification
 ```
 
-[Source](../../../../macos_app/AstroLabLauncher.m#L191-L227)
+[Source](../../../../macos_app/AstroLabLauncher.m#L193-L229)
 
 ## `AstroLabAppDelegate.startBackendServer`
 
@@ -80,7 +80,7 @@ static NSString *resolvePythonExecutable(NSString *resDir, NSMutableDictionary<N
 - (void)startBackendServer
 ```
 
-[Source](../../../../macos_app/AstroLabLauncher.m#L229-L270)
+[Source](../../../../macos_app/AstroLabLauncher.m#L231-L272)
 
 ## `AstroLabAppDelegate.pollBackendHealthWithAttempt:logPath:`
 
@@ -88,7 +88,7 @@ static NSString *resolvePythonExecutable(NSString *resDir, NSMutableDictionary<N
 - (void)pollBackendHealthWithAttempt:(int)attempt logPath:(NSString *)logPath
 ```
 
-[Source](../../../../macos_app/AstroLabLauncher.m#L272-L304)
+[Source](../../../../macos_app/AstroLabLauncher.m#L274-L306)
 
 ## `AstroLabAppDelegate.postOpenLocalFile:`
 
@@ -96,7 +96,7 @@ static NSString *resolvePythonExecutable(NSString *resDir, NSMutableDictionary<N
 - (void)postOpenLocalFile:(NSString *)filePath
 ```
 
-[Source](../../../../macos_app/AstroLabLauncher.m#L306-L344)
+[Source](../../../../macos_app/AstroLabLauncher.m#L308-L346)
 
 ## `AstroLabAppDelegate.flushPendingOpenFiles`
 
@@ -104,7 +104,7 @@ static NSString *resolvePythonExecutable(NSString *resDir, NSMutableDictionary<N
 - (void)flushPendingOpenFiles
 ```
 
-[Source](../../../../macos_app/AstroLabLauncher.m#L346-L353)
+[Source](../../../../macos_app/AstroLabLauncher.m#L348-L355)
 
 ## `AstroLabAppDelegate.application:openFiles:`
 
@@ -112,7 +112,7 @@ static NSString *resolvePythonExecutable(NSString *resDir, NSMutableDictionary<N
 - (void)application:(NSApplication *)sender openFiles:(NSArray<NSString *> *)filenames
 ```
 
-[Source](../../../../macos_app/AstroLabLauncher.m#L355-L359)
+[Source](../../../../macos_app/AstroLabLauncher.m#L357-L361)
 
 ## `AstroLabAppDelegate.openDocumentDialog:`
 
@@ -120,7 +120,7 @@ static NSString *resolvePythonExecutable(NSString *resDir, NSMutableDictionary<N
 - (void)openDocumentDialog:(id)sender
 ```
 
-[Source](../../../../macos_app/AstroLabLauncher.m#L361-L371)
+[Source](../../../../macos_app/AstroLabLauncher.m#L363-L373)
 
 ## `AstroLabAppDelegate.openInExternalBrowser:`
 
@@ -128,7 +128,7 @@ static NSString *resolvePythonExecutable(NSString *resDir, NSMutableDictionary<N
 - (void)openInExternalBrowser:(id)sender
 ```
 
-[Source](../../../../macos_app/AstroLabLauncher.m#L373-L378)
+[Source](../../../../macos_app/AstroLabLauncher.m#L375-L380)
 
 ## `AstroLabAppDelegate.reloadWebView:`
 
@@ -136,7 +136,7 @@ static NSString *resolvePythonExecutable(NSString *resDir, NSMutableDictionary<N
 - (void)reloadWebView:(id)sender
 ```
 
-[Source](../../../../macos_app/AstroLabLauncher.m#L380-L382)
+[Source](../../../../macos_app/AstroLabLauncher.m#L382-L384)
 
 ## `AstroLabAppDelegate.webView:runJavaScriptAlertPanelWithMessage:initiatedByFrame:completionHandler:`
 
@@ -144,7 +144,7 @@ static NSString *resolvePythonExecutable(NSString *resDir, NSMutableDictionary<N
 - (void)webView:(WKWebView *)webView runJavaScriptAlertPanelWithMessage:(NSString *)message initiatedByFrame:(WKFrameInfo *)frame completionHandler:(void (^)(void))completionHandler
 ```
 
-[Source](../../../../macos_app/AstroLabLauncher.m#L385-L396)
+[Source](../../../../macos_app/AstroLabLauncher.m#L387-L398)
 
 ## `AstroLabAppDelegate.webView:runJavaScriptConfirmPanelWithMessage:initiatedByFrame:completionHandler:`
 
@@ -152,7 +152,7 @@ static NSString *resolvePythonExecutable(NSString *resDir, NSMutableDictionary<N
 - (void)webView:(WKWebView *)webView runJavaScriptConfirmPanelWithMessage:(NSString *)message initiatedByFrame:(WKFrameInfo *)frame completionHandler:(void (^)(BOOL result))completionHandler
 ```
 
-[Source](../../../../macos_app/AstroLabLauncher.m#L398-L410)
+[Source](../../../../macos_app/AstroLabLauncher.m#L400-L412)
 
 ## `AstroLabAppDelegate.webView:runOpenPanelWithParameters:initiatedByFrame:completionHandler:`
 
@@ -160,7 +160,79 @@ static NSString *resolvePythonExecutable(NSString *resDir, NSMutableDictionary<N
 - (void)webView:(WKWebView *)webView runOpenPanelWithParameters:(WKOpenPanelParameters *)parameters initiatedByFrame:(WKFrameInfo *)frame completionHandler:(void (^)(NSArray<NSURL *> *URLs))completionHandler
 ```
 
-[Source](../../../../macos_app/AstroLabLauncher.m#L412-L423)
+[Source](../../../../macos_app/AstroLabLauncher.m#L414-L425)
+
+## `AstroLabAppDelegate.isLocalAstroLabURL:`
+
+```objectivec
+- (BOOL)isLocalAstroLabURL:(NSURL *)url
+```
+
+[Source](../../../../macos_app/AstroLabLauncher.m#L427-L437)
+
+## `AstroLabAppDelegate.webView:createWebViewWithConfiguration:forNavigationAction:windowFeatures:`
+
+```objectivec
+- (WKWebView *)webView:(WKWebView *)webView createWebViewWithConfiguration:(WKWebViewConfiguration *)configuration forNavigationAction:(WKNavigationAction *)navigationAction windowFeatures:(WKWindowFeatures *)windowFeatures
+```
+
+[Source](../../../../macos_app/AstroLabLauncher.m#L439-L456)
+
+## `AstroLabAppDelegate.webView:decidePolicyForNavigationAction:decisionHandler:`
+
+```objectivec
+- (void)webView:(WKWebView *)webView decidePolicyForNavigationAction:(WKNavigationAction *)navigationAction decisionHandler:(void (^)(WKNavigationActionPolicy))decisionHandler
+```
+
+[Source](../../../../macos_app/AstroLabLauncher.m#L458-L474)
+
+## `AstroLabAppDelegate.webView:decidePolicyForNavigationResponse:decisionHandler:`
+
+```objectivec
+- (void)webView:(WKWebView *)webView decidePolicyForNavigationResponse:(WKNavigationResponse *)navigationResponse decisionHandler:(void (^)(WKNavigationResponsePolicy))decisionHandler
+```
+
+[Source](../../../../macos_app/AstroLabLauncher.m#L476-L492)
+
+## `AstroLabAppDelegate.webView:navigationAction:didBecomeDownload:`
+
+```objectivec
+- (void)webView:(WKWebView *)webView navigationAction:(WKNavigationAction *)navigationAction didBecomeDownload:(WKDownload *)download
+```
+
+[Source](../../../../macos_app/AstroLabLauncher.m#L494-L498)
+
+## `AstroLabAppDelegate.webView:navigationResponse:didBecomeDownload:`
+
+```objectivec
+- (void)webView:(WKWebView *)webView navigationResponse:(WKNavigationResponse *)navigationResponse didBecomeDownload:(WKDownload *)download
+```
+
+[Source](../../../../macos_app/AstroLabLauncher.m#L500-L504)
+
+## `AstroLabAppDelegate.download:decideDestinationUsingResponse:suggestedFilename:completionHandler:`
+
+```objectivec
+- (void)download:(WKDownload *)download decideDestinationUsingResponse:(NSURLResponse *)response suggestedFilename:(NSString *)suggestedFilename completionHandler:(void (^)(NSURL * _Nullable destination))completionHandler
+```
+
+[Source](../../../../macos_app/AstroLabLauncher.m#L506-L564)
+
+## `AstroLabAppDelegate.downloadDidFinish:`
+
+```objectivec
+- (void)downloadDidFinish:(WKDownload *)download
+```
+
+[Source](../../../../macos_app/AstroLabLauncher.m#L566-L707)
+
+## `AstroLabAppDelegate.download:didFailWithError:resumeData:`
+
+```objectivec
+- (void)download:(WKDownload *)download didFailWithError:(NSError *)error resumeData:(NSData *)resumeData
+```
+
+[Source](../../../../macos_app/AstroLabLauncher.m#L709-L727)
 
 ## `AstroLabAppDelegate.applicationShouldTerminateAfterLastWindowClosed:`
 
@@ -168,7 +240,7 @@ static NSString *resolvePythonExecutable(NSString *resDir, NSMutableDictionary<N
 - (BOOL)applicationShouldTerminateAfterLastWindowClosed:(NSApplication *)sender
 ```
 
-[Source](../../../../macos_app/AstroLabLauncher.m#L425-L427)
+[Source](../../../../macos_app/AstroLabLauncher.m#L729-L731)
 
 ## `AstroLabAppDelegate.applicationWillTerminate:`
 
@@ -176,7 +248,7 @@ static NSString *resolvePythonExecutable(NSString *resDir, NSMutableDictionary<N
 - (void)applicationWillTerminate:(NSNotification *)notification
 ```
 
-[Source](../../../../macos_app/AstroLabLauncher.m#L429-L433)
+[Source](../../../../macos_app/AstroLabLauncher.m#L733-L737)
 
 ## `main`
 
@@ -184,4 +256,4 @@ static NSString *resolvePythonExecutable(NSString *resDir, NSMutableDictionary<N
 int main(int argc, const char *argv[])
 ```
 
-[Source](../../../../macos_app/AstroLabLauncher.m#L437-L474) · [Call site in process_registry_demo.py](../../../../examples/process_registry_demo.py#L69)
+[Source](../../../../macos_app/AstroLabLauncher.m#L741-L778) · [Call site in process_registry_demo.py](../../../../examples/process_registry_demo.py#L69)

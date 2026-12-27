@@ -61,38 +61,54 @@ def get_gpu_backend_status() -> dict[str, Any]:
 @router.post("/gpu/dehaze")
 def apply_gpu_dehaze(req: GPUDehazeRequest) -> dict[str, Any]:
     doc = workspace.get_doc(req.doc_id)
-    out, meta = gpu_linear_dehaze(doc.data, strength=req.strength, t_min=req.t_min, subsample=req.subsample)
-    workspace.apply_with_mask(doc, "LinearDehaze (GPU/Metal)", req.model_dump(), out, op="gpu_dehaze_fast")
+    inp, base_rev, base_mask = workspace.snapshot_for_mutation(doc)
+    out, meta = gpu_linear_dehaze(inp, strength=req.strength, t_min=req.t_min, subsample=req.subsample)
+    workspace.apply_with_mask(
+        doc, "LinearDehaze (GPU/Metal)", req.model_dump(), out, op="gpu_dehaze_fast",
+        expected_revision=base_rev, expected_mask_state=base_mask,
+    )
     return {"document": doc.summary(), "gpu_meta": meta}
 
 
 @router.post("/gpu/bxt-lite")
 def apply_gpu_bxt(req: GPUBXTRequest) -> dict[str, Any]:
     doc = workspace.get_doc(req.doc_id)
+    inp, base_rev, base_mask = workspace.snapshot_for_mutation(doc)
     out, meta = gpu_bxt_lite_deconv(
-        doc.data,
+        inp,
         psf_sigma=req.psf_sigma,
         iterations=req.iterations,
         damping=req.damping,
         luminance_only=req.luminance_only,
     )
-    workspace.apply_with_mask(doc, "BXT-Lite (GPU/Metal)", req.model_dump(), out, op="gpu_bxt_fast")
+    workspace.apply_with_mask(
+        doc, "BXT-Lite (GPU/Metal)", req.model_dump(), out, op="gpu_bxt_fast",
+        expected_revision=base_rev, expected_mask_state=base_mask,
+    )
     return {"document": doc.summary(), "gpu_meta": meta}
 
 
 @router.post("/gpu/tgv")
 def apply_gpu_tgv(req: GPUTGVRequest) -> dict[str, Any]:
     doc = workspace.get_doc(req.doc_id)
-    out, meta = gpu_multiscale_tgv_denoise(doc.data, strength=req.strength, iterations=req.iterations)
-    workspace.apply_with_mask(doc, "MultiscaleTGV (GPU/Metal)", req.model_dump(), out, op="multiscale_tgv")
+    inp, base_rev, base_mask = workspace.snapshot_for_mutation(doc)
+    out, meta = gpu_multiscale_tgv_denoise(inp, strength=req.strength, iterations=req.iterations)
+    workspace.apply_with_mask(
+        doc, "MultiscaleTGV (GPU/Metal)", req.model_dump(), out, op="multiscale_tgv",
+        expected_revision=base_rev, expected_mask_state=base_mask,
+    )
     return {"document": doc.summary(), "gpu_meta": meta}
 
 
 @router.post("/gpu/wavelet")
 def apply_gpu_wavelet(req: GPUWaveletRequest) -> dict[str, Any]:
     doc = workspace.get_doc(req.doc_id)
-    out, meta = gpu_atrous_wavelet(doc.data, gains=tuple(req.gains), denoise_sigma=req.denoise_sigma)
-    workspace.apply_with_mask(doc, "AtrousWavelet (GPU/Metal)", req.model_dump(), out, op="planetary_wavelet")
+    inp, base_rev, base_mask = workspace.snapshot_for_mutation(doc)
+    out, meta = gpu_atrous_wavelet(inp, gains=tuple(req.gains), denoise_sigma=req.denoise_sigma)
+    workspace.apply_with_mask(
+        doc, "AtrousWavelet (GPU/Metal)", req.model_dump(), out, op="planetary_wavelet",
+        expected_revision=base_rev, expected_mask_state=base_mask,
+    )
     return {"document": doc.summary(), "gpu_meta": meta}
 
 

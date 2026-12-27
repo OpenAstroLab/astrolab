@@ -112,31 +112,54 @@ def submit_async_job(req: JobSubmitRequest) -> dict[str, Any]:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 
         title = req.title or spec.name
-        input_copy = doc.data.copy()
+        with workspace.lock_with_mask(doc):
+            input_copy = doc.data.copy()
+            hdr_copy = dict(doc.header)
+            base_revision = int(doc.revision)
+            base_mask_state = workspace.effective_mask_state(doc)
         params_copy = dict(req.params)
-        base_revision = doc.revision
-        base_mask_revision = doc.mask_revision
 
         def _run_proc(ctx: JobContext) -> dict[str, Any]:
             ctx.report(0.12, f"准备执行 {spec.name}", f"{doc.width}×{doc.height}")
-            out, meta = run_registered_process(spec.id, input_copy, params_copy)
+            run_params = {**params_copy, "header": hdr_copy} if (spec.id in ("spcc", "spfc") and "header" not in params_copy) else params_copy
+            out, meta = run_registered_process(spec.id, input_copy, run_params)
             ctx.check()
-            if doc.revision != base_revision or doc.mask_revision != base_mask_revision:
-                raise RuntimeError(
-                    f"文档在后台计算期间被修改 (rev {base_revision} -> {doc.revision})，已中止覆盖写入"
-                )
             ctx.report(0.88, "应用遮罩并写入非破坏式历史栈", doc.name)
-            if spec.disables_stf:
-                doc.stf_enabled = False
-            workspace.apply_with_mask(doc, spec.name, params_copy, out, op=spec.id, meta=meta)
-            if doc.stf_enabled:
-                doc.refresh_auto_stf()
-            return {"document": doc.summary(), "meta": meta}
+            commit_params = params_copy
+            if spec.id == "ai_onnx":
+                from backend.engine.ai_onnx import build_ai_replay_params
+
+                commit_params = build_ai_replay_params(params_copy, meta)
+            with workspace.lock_with_mask(doc):
+                if doc.revision != base_revision or workspace.effective_mask_state(doc) != base_mask_state:
+                    raise RuntimeError(
+                        f"文档或关联蒙版在后台计算期间被修改 (rev {base_revision} -> {doc.revision})，已中止覆盖写入"
+                    )
+                workspace.resolve_mask(doc, strict=True)
+                ctx.begin_commit()
+                workspace.apply_with_mask(
+                    doc,
+                    spec.name,
+                    commit_params,
+                    out,
+                    op=spec.id,
+                    meta=meta,
+                    expected_revision=base_revision,
+                    expected_mask_state=base_mask_state,
+                )
+                if spec.disables_stf:
+                    doc.stf_enabled = False
+                    doc.stf_revision += 1
+                if doc.stf_enabled:
+                    doc.refresh_auto_stf()
+                return {"document": doc.summary(), "meta": meta}
 
         rec = job_manager.submit(kind="process", title=title, fn=_run_proc, doc_id=doc.id)
         return rec.snapshot()
 
     if kind == "auto_pipeline":
+        from backend.engine.image_wcs import image_wcs, transform_image_wcs
+
         try:
             doc = _get_doc_or_raise(req.doc_id)
         except KeyError as exc:
@@ -146,35 +169,46 @@ def submit_async_job(req: JobSubmitRequest) -> dict[str, Any]:
         if preset is None:
             raise HTTPException(status_code=400, detail=f"未知的一键预设: {preset_key}")
 
-        base_history_index = doc.history_index
-        base_history_tail = len(doc.history)
-        base_stf = doc.stf_enabled
-        base_revision = doc.revision
+        with workspace.lock_with_mask(doc):
+            cur_init = doc.data.copy()
+            base_hdr = dict(doc.header)
+            base_revision = int(doc.revision)
+            base_mask_state = workspace.effective_mask_state(doc)
 
         def _run_pipe(ctx: JobContext) -> dict[str, Any]:
+            from backend.engine.ai_onnx import build_ai_replay_params
+
             steps = preset["steps"]
-            if doc.revision != base_revision:
-                raise RuntimeError(f"文档在预设启动前已被修改 (rev {base_revision} -> {doc.revision})")
-            try:
-                for idx, step in enumerate(steps, start=1):
-                    ctx.report(idx / (len(steps) + 1), f"执行预设第 {idx}/{len(steps)} 步", step["label"])
-                    op = step["op"]
-                    s_params = step.get("params") or {}
-                    out, meta = apply_single_step(doc.data, op, s_params)
-                    ctx.check()
-                    workspace.apply_with_mask(doc, step["label"], s_params, out, respect_mask=False, op=op, meta=meta)
-                    if op in ("mas", "arcsinh", "ghs", "histogram"):
-                        doc.stf_enabled = False
+            cur = cur_init.copy()
+            cur_wcs = image_wcs(base_hdr)
+            base_non_wcs = {k: v for k, v in base_hdr.items() if k not in cur_wcs}
+            staged_steps: list[tuple[str, str, dict[str, Any], Any, dict[str, Any]]] = []
+            disable_stf = False
+            for idx, step in enumerate(steps, start=1):
+                ctx.check()
+                ctx.report(idx / (len(steps) + 1), f"执行预设第 {idx}/{len(steps)} 步", step["label"])
+                op = get_process(str(step["op"])).id
+                s_params = dict(step.get("params") or {})
+                run_params = {**s_params, "header": {**base_non_wcs, **cur_wcs}} if (op in ("spcc", "spfc") and "header" not in s_params) else s_params
+                out, meta = apply_single_step(cur, op, run_params)
+                ctx.check()
+                cur_wcs = transform_image_wcs(cur_wcs, cur.shape, out.shape, meta, masked=False)
+                commit_p = build_ai_replay_params(s_params, meta) if op == "ai_onnx" else s_params
+                staged_steps.append((op, str(step["label"]), commit_p, out, meta))
+                cur = out
+                if op in ("mas", "arcsinh", "ghs", "histogram"):
+                    disable_stf = True
+
+            with workspace.lock_with_mask(doc):
+                if doc.revision != base_revision or workspace.effective_mask_state(doc) != base_mask_state:
+                    raise RuntimeError(f"文档或关联蒙版在预设执行期间被并发修改 (rev {base_revision} -> {doc.revision})，已中止提交")
+                ctx.begin_commit()
+                for op, label, commit_p, out, meta in staged_steps:
+                    workspace.apply_with_mask(doc, label, commit_p, out, respect_mask=False, op=op, meta=meta)
+                if disable_stf:
+                    doc.stf_enabled = False
                 doc.refresh_auto_stf()
                 return {"document": doc.summary(), "preset": preset["name"]}
-            except JobCancelledError:
-                if len(doc.history) > base_history_tail or doc.history_index != base_history_index:
-                    for stale in doc.history[base_history_tail:]:
-                        stale.cleanup()
-                    doc.history = doc.history[:base_history_tail]
-                    doc._activate_history(base_history_index)
-                    doc.stf_enabled = base_stf
-                raise
 
         rec = job_manager.submit(kind="auto_pipeline", title=req.title or f"一键预设：{preset['name']}", fn=_run_pipe, doc_id=doc.id)
         return rec.snapshot()
@@ -185,9 +219,14 @@ def submit_async_job(req: JobSubmitRequest) -> dict[str, Any]:
         except KeyError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
         p = dict(req.params)
-        input_copy = doc.data.copy()
-        base_revision = doc.revision
-        base_mask_revision = doc.mask_revision
+        with workspace.lock_with_mask(doc):
+            input_copy = doc.data.copy()
+            source_header = dict(doc.header)
+            base_name = doc.name
+            base_stf_enabled = bool(doc.stf_enabled)
+            base_stf_linked = bool(doc.stf_linked)
+            base_revision = doc.revision
+            base_mask_state = workspace.effective_mask_state(doc)
 
         def _run_ai(ctx: JobContext) -> dict[str, Any]:
             ctx.report(0.10, "初始化 ONNX / CoreML 推理会话", str(p.get("model_name", "builtin")))
@@ -210,30 +249,41 @@ def submit_async_job(req: JobSubmitRequest) -> dict[str, Any]:
             )
             ctx.check()
             ctx.report(0.92, "合并推理分块并提交历史", doc.name)
+            from backend.engine.ai_onnx import build_ai_replay_params
+
+            replay_params = build_ai_replay_params(p, info)
+            resolved_task = replay_params["task"]
+            resolved_model = replay_params["model_name"]
             if p.get("create_new"):
-                base = doc.name.rsplit(".", 1)[0]
+                ctx.begin_commit()
+                base = base_name.rsplit(".", 1)[0]
                 nd = workspace.create_document(
-                    f"{base}_AI_{p.get('task', 'starless')}.fits",
+                    f"{base}_AI_{resolved_task}.fits",
                     out,
-                    header=dict(doc.header),
-                    stf_enabled=doc.stf_enabled,
-                    stf_linked=doc.stf_linked,
+                    header=source_header,
+                    stf_enabled=base_stf_enabled,
+                    stf_linked=base_stf_linked,
                 )
                 return {"document": nd.summary(), "ai_info": info, "created_new": True}
-            if doc.revision != base_revision or doc.mask_revision != base_mask_revision:
-                raise RuntimeError(
-                    f"文档在后台计算期间被修改 (rev {base_revision} -> {doc.revision})，已中止覆盖写入"
+            with workspace.lock_with_mask(doc):
+                if doc.revision != base_revision or workspace.effective_mask_state(doc) != base_mask_state:
+                    raise RuntimeError(
+                        f"文档或关联蒙版在后台计算期间被修改 (rev {base_revision} -> {doc.revision})，已中止覆盖写入"
+                    )
+                workspace.resolve_mask(doc, strict=True)
+                ctx.begin_commit()
+                workspace.apply_with_mask(
+                    doc,
+                    f"AI 推理 ({resolved_model}:{resolved_task})",
+                    replay_params,
+                    out,
+                    op="ai_onnx",
+                    expected_revision=base_revision,
+                    expected_mask_state=base_mask_state,
                 )
-            workspace.apply_with_mask(
-                doc,
-                f"AI 推理 ({p.get('model_name', 'builtin')}:{p.get('task', 'starless')})",
-                p,
-                out,
-                op="ai_onnx" if p.get("model_name", "builtin") != "builtin" else "",
-            )
-            if doc.stf_enabled:
-                doc.refresh_auto_stf()
-            return {"document": doc.summary(), "ai_info": info, "created_new": False}
+                if doc.stf_enabled:
+                    doc.refresh_auto_stf()
+                return {"document": doc.summary(), "ai_info": info, "created_new": False}
 
         rec = job_manager.submit(kind="ai_run", title=req.title or "AI 分块推理", fn=_run_ai, doc_id=doc.id)
         return rec.snapshot()
@@ -246,13 +296,16 @@ def submit_async_job(req: JobSubmitRequest) -> dict[str, Any]:
         fmt = str(req.params.get("fmt", "tiff16"))
         apply_stf = bool(req.params.get("apply_stf", False))
         icc = str(req.params.get("icc_profile", "srgb"))
-        snap_data = doc.data.copy()
-        snap_hdr = dict(doc.header)
-        stf_en = apply_stf and doc.stf_enabled
-        stf_p = dict(doc.stf_params)
+        with doc.lock:
+            snap_data = doc.data.copy()
+            snap_hdr = dict(doc.header)
+            stf_en = apply_stf and doc.stf_enabled
+            stf_p = {k: list(v) for k, v in (doc.stf_params or {}).items()}
+            snap_name = doc.name
+            snap_w, snap_h = doc.width, doc.height
 
         def _run_exp(ctx: JobContext) -> dict[str, Any]:
-            ctx.report(0.25, "准备全分辨率浮点矩阵与色彩配置", f"{doc.width}×{doc.height} ({icc})")
+            ctx.report(0.25, "准备全分辨率浮点矩阵与色彩配置", f"{snap_w}×{snap_h} ({icc})")
             raw, media_type, ext = export_image_bytes(
                 snap_data,
                 snap_hdr,
@@ -262,7 +315,7 @@ def submit_async_job(req: JobSubmitRequest) -> dict[str, Any]:
                 icc_profile=icc,
             )
             ctx.report(0.85, "完成编码封装，准备下载载荷", f"{round(len(raw) / 1024, 1)} KB")
-            base = doc.name.rsplit(".", 1)[0]
+            base = snap_name.rsplit(".", 1)[0]
             fname = f"{base}_astrolab.{ext}"
             return {
                 "filename": fname,

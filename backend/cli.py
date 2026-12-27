@@ -1215,7 +1215,7 @@ def build_parser() -> argparse.ArgumentParser:
     p_aim = sub.add_parser("ai-models", help="查看/下载并 SHA-256 校验 OpenAstroAI 与预置 ONNX 模型")
     p_aim.add_argument("action", choices=["status", "list", "download"])
     p_aim.add_argument("model_ids", nargs="*", help="download 操作时指定的模型 ID")
-    p_aim.add_argument("--all-openastroai", action="store_true", dest="all_openastroai", help="一键下载全部 5 个 OpenAstroAI v2.1 权重 (Mono + RGB)")
+    p_aim.add_argument("--all-openastroai", action="store_true", dest="all_openastroai", help="一键下载全部 5 个 OpenAstroAI (v3.0/v2.1) 绑定权重 (Mono + RGB)")
     p_aim.add_argument("--timeout", type=float, default=180.0)
     p_aim.set_defaults(func=cmd_ai_models)
 

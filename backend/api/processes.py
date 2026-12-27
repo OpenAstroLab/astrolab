@@ -5,6 +5,7 @@ from __future__ import annotations
 import re
 from typing import Any
 
+import numpy as np
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import Response
 from pydantic import BaseModel, Field
@@ -53,7 +54,7 @@ from backend.engine.stretch import (
     mas_stretch,
 )
 from backend.registry import get_process, list_catalog, run_registered_process
-from backend.state import Document, workspace
+from backend.state import Document, lock_documents, workspace
 
 router = APIRouter(prefix="/api/processes", tags=["processes"])
 
@@ -73,11 +74,29 @@ def _commit(
     respect_mask: bool = True,
     op: str = "",
     meta: dict[str, Any] | None = None,
+    *,
+    expected_revision: int | None = None,
+    expected_mask_state: tuple[int, str | None, int | None] | None = None,
+    disable_stf: bool = False,
 ) -> dict[str, Any]:
-    workspace.apply_with_mask(doc, label, params, out, respect_mask=respect_mask, op=op, meta=meta)
-    if doc.stf_enabled:
-        doc.refresh_auto_stf()
-    return {"document": doc.summary()}
+    with workspace.lock_with_mask(doc):
+        workspace.apply_with_mask(
+            doc,
+            label,
+            params,
+            out,
+            respect_mask=respect_mask,
+            op=op,
+            meta=meta,
+            expected_revision=expected_revision,
+            expected_mask_state=expected_mask_state,
+        )
+        if disable_stf:
+            doc.stf_enabled = False
+            doc.stf_revision += 1
+        if doc.stf_enabled:
+            doc.refresh_auto_stf()
+        return {"document": doc.summary()}
 
 
 def _strip_doc_id(d: dict[str, Any]) -> dict[str, Any]:
@@ -344,14 +363,23 @@ class RecipeRunRequest(BaseModel):
 @router.post("/abe")
 def run_abe(req: ABERequest) -> dict[str, Any]:
     doc = _doc(req.doc_id)
+    inp, base_rev, base_mask = workspace.snapshot_for_mutation(doc)
     out, model = abe(
-        doc.data, req.degree, req.box_radius, req.tolerance, req.correction, protect_ground=req.protect_ground
+        inp, req.degree, req.box_radius, req.tolerance, req.correction, protect_ground=req.protect_ground
+    )
+    res = _commit(
+        doc,
+        f"ABE (deg={req.degree}, {req.correction})",
+        _strip_doc_id(req.model_dump()),
+        out,
+        op="abe",
+        expected_revision=base_rev,
+        expected_mask_state=base_mask,
     )
     created = []
     if req.create_bg_model:
         bg_doc = workspace.create_document(f"{doc.name}_ABE_BG", model, stf_enabled=True)
         created.append(bg_doc.summary())
-    res = _commit(doc, f"ABE (deg={req.degree}, {req.correction})", _strip_doc_id(req.model_dump()), out, op="abe")
     res["created_documents"] = created
     return res
 
@@ -368,9 +396,10 @@ def run_dbe_auto_samples(req: DBEAutoRequest) -> dict[str, Any]:
 @router.post("/dbe")
 def run_dbe(req: DBERequest) -> dict[str, Any]:
     doc = _doc(req.doc_id)
+    inp, base_rev, base_mask = workspace.snapshot_for_mutation(doc)
     try:
         out, model = dbe(
-            doc.data,
+            inp,
             req.samples,
             req.sample_radius,
             req.smoothing,
@@ -380,17 +409,19 @@ def run_dbe(req: DBERequest) -> dict[str, Any]:
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
-    created = []
-    if req.create_bg_model:
-        bg_doc = workspace.create_document(f"{doc.name}_DBE_BG", model, stf_enabled=True)
-        created.append(bg_doc.summary())
     res = _commit(
         doc,
         f"DBE ({req.method}, {len(req.samples)}点)",
         _strip_doc_id(req.model_dump()),
         out,
         op="dbe",
+        expected_revision=base_rev,
+        expected_mask_state=base_mask,
     )
+    created = []
+    if req.create_bg_model:
+        bg_doc = workspace.create_document(f"{doc.name}_DBE_BG", model, stf_enabled=True)
+        created.append(bg_doc.summary())
     res["created_documents"] = created
     return res
 
@@ -398,20 +429,23 @@ def run_dbe(req: DBERequest) -> dict[str, Any]:
 @router.post("/gradient-correction")
 def run_gradient_correction(req: GCRequest) -> dict[str, Any]:
     doc = _doc(req.doc_id)
+    inp, base_rev, base_mask = workspace.snapshot_for_mutation(doc)
     out, model = gradient_correction(
-        doc.data, req.scale, req.smoothness, req.structure_protection, req.correction, protect_ground=req.protect_ground
+        inp, req.scale, req.smoothness, req.structure_protection, req.correction, protect_ground=req.protect_ground
     )
-    created = []
-    if req.create_bg_model:
-        bg_doc = workspace.create_document(f"{doc.name}_GC_Model", model, stf_enabled=True)
-        created.append(bg_doc.summary())
     res = _commit(
         doc,
         f"GC 多尺度去光害 (scale={req.scale:.1f})",
         _strip_doc_id(req.model_dump()),
         out,
         op="gradient_correction",
+        expected_revision=base_rev,
+        expected_mask_state=base_mask,
     )
+    created = []
+    if req.create_bg_model:
+        bg_doc = workspace.create_document(f"{doc.name}_GC_Model", model, stf_enabled=True)
+        created.append(bg_doc.summary())
     res["created_documents"] = created
     return res
 
@@ -419,29 +453,52 @@ def run_gradient_correction(req: GCRequest) -> dict[str, Any]:
 @router.post("/background-neutralization")
 def run_bg_neutral(req: BGNeutralRequest) -> dict[str, Any]:
     doc = _doc(req.doc_id)
+    inp, base_rev, base_mask = workspace.snapshot_for_mutation(doc)
     try:
-        out = background_neutralization(doc.data, req.upper_limit, req.roi)
+        out = background_neutralization(inp, req.upper_limit, req.roi)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
-    return _commit(doc, "背景中和", _strip_doc_id(req.model_dump()), out, op="background_neutralization")
+    return _commit(
+        doc,
+        "背景中和",
+        _strip_doc_id(req.model_dump()),
+        out,
+        op="background_neutralization",
+        expected_revision=base_rev,
+        expected_mask_state=base_mask,
+    )
 
 
 @router.post("/color-calibration")
 def run_color_calib(req: ColorCalibRequest) -> dict[str, Any]:
     doc = _doc(req.doc_id)
+    inp, base_rev, base_mask = workspace.snapshot_for_mutation(doc)
     try:
-        out = color_calibration(doc.data, req.white_percentile, req.upper_limit)
+        out = color_calibration(inp, req.white_percentile, req.upper_limit)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
-    return _commit(doc, "色彩校准", _strip_doc_id(req.model_dump()), out, op="color_calibration")
+    return _commit(
+        doc,
+        "色彩校准",
+        _strip_doc_id(req.model_dump()),
+        out,
+        op="color_calibration",
+        expected_revision=base_rev,
+        expected_mask_state=base_mask,
+    )
 
 
 @router.post("/spcc")
 def run_spcc(req: SPCCRequest) -> dict[str, Any]:
     doc = _doc(req.doc_id)
+    with workspace.lock_with_mask(doc):
+        inp = doc.data.copy()
+        hdr_copy = dict(doc.header)
+        base_rev = doc.revision
+        base_mask = workspace.effective_mask_state(doc)
     try:
         out, info = spcc_calibrate(
-            doc.data, req.white_ref, req.sensor_profile, req.bg_roi, req.bg_upper_limit, header=doc.header
+            inp, req.white_ref, req.sensor_profile, req.bg_roi, req.bg_upper_limit, header=hdr_copy
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
@@ -451,6 +508,8 @@ def run_spcc(req: SPCCRequest) -> dict[str, Any]:
         _strip_doc_id(req.model_dump()),
         out,
         op="spcc",
+        expected_revision=base_rev,
+        expected_mask_state=base_mask,
     )
     res["calibration"] = info
     return res
@@ -459,9 +518,10 @@ def run_spcc(req: SPCCRequest) -> dict[str, Any]:
 @router.post("/nbn")
 def run_nbn(req: NBNRequest) -> dict[str, Any]:
     doc = _doc(req.doc_id)
+    inp, base_rev, base_mask = workspace.snapshot_for_mutation(doc)
     try:
         out = narrowband_normalization(
-            doc.data,
+            inp,
             req.palette,
             req.oiii_boost,
             req.sii_boost,
@@ -478,17 +538,28 @@ def run_nbn(req: NBNRequest) -> dict[str, Any]:
         _strip_doc_id(req.model_dump()),
         out,
         op="nbn",
+        expected_revision=base_rev,
+        expected_mask_state=base_mask,
     )
 
 
 @router.post("/scnr")
 def run_scnr(req: SCNRRequest) -> dict[str, Any]:
     doc = _doc(req.doc_id)
+    inp, base_rev, base_mask = workspace.snapshot_for_mutation(doc)
     try:
-        out = scnr(doc.data, req.channel, req.amount, req.method)
+        out = scnr(inp, req.channel, req.amount, req.method)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
-    return _commit(doc, f"SCNR ({req.channel}, {req.amount:.2f})", _strip_doc_id(req.model_dump()), out, op="scnr")
+    return _commit(
+        doc,
+        f"SCNR ({req.channel}, {req.amount:.2f})",
+        _strip_doc_id(req.model_dump()),
+        out,
+        op="scnr",
+        expected_revision=base_rev,
+        expected_mask_state=base_mask,
+    )
 
 
 @router.post("/channel-extract")
@@ -531,63 +602,119 @@ def run_channel_combine(req: ChannelCombineRequest) -> dict[str, Any]:
 @router.post("/histogram")
 def run_histogram(req: HistogramRequest) -> dict[str, Any]:
     doc = _doc(req.doc_id)
-    out = histogram_transform(doc.data, req.shadows, req.midtones, req.highlights, req.channel)
-    return _commit(doc, f"直方图变换 ({req.channel})", _strip_doc_id(req.model_dump()), out, op="histogram")
+    inp, base_rev, base_mask = workspace.snapshot_for_mutation(doc)
+    out = histogram_transform(inp, req.shadows, req.midtones, req.highlights, req.channel)
+    return _commit(
+        doc,
+        f"直方图变换 ({req.channel})",
+        _strip_doc_id(req.model_dump()),
+        out,
+        op="histogram",
+        expected_revision=base_rev,
+        expected_mask_state=base_mask,
+    )
 
 
 @router.post("/curves")
 def run_curves(req: CurvesRequest) -> dict[str, Any]:
     doc = _doc(req.doc_id)
+    inp, base_rev, base_mask = workspace.snapshot_for_mutation(doc)
     try:
-        out = curves_transform(doc.data, req.points, req.channel)
+        out = curves_transform(inp, req.points, req.channel)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
-    return _commit(doc, f"曲线变换 ({req.channel})", _strip_doc_id(req.model_dump()), out, op="curves")
+    return _commit(
+        doc,
+        f"曲线变换 ({req.channel})",
+        _strip_doc_id(req.model_dump()),
+        out,
+        op="curves",
+        expected_revision=base_rev,
+        expected_mask_state=base_mask,
+    )
 
 
 @router.post("/arcsinh")
 def run_arcsinh(req: ArcsinhRequest) -> dict[str, Any]:
     doc = _doc(req.doc_id)
-    out = arcsinh_stretch(doc.data, req.stretch_factor, req.black_point, req.human_luminance)
-    return _commit(doc, f"Arcsinh 拉伸 (x{req.stretch_factor:.0f})", _strip_doc_id(req.model_dump()), out, op="arcsinh")
+    inp, base_rev, base_mask = workspace.snapshot_for_mutation(doc)
+    out = arcsinh_stretch(inp, req.stretch_factor, req.black_point, req.human_luminance)
+    return _commit(
+        doc,
+        f"Arcsinh 拉伸 (x{req.stretch_factor:.0f})",
+        _strip_doc_id(req.model_dump()),
+        out,
+        op="arcsinh",
+        expected_revision=base_rev,
+        expected_mask_state=base_mask,
+    )
 
 
 @router.post("/ghs")
 def run_ghs(req: GHSRequest) -> dict[str, Any]:
     doc = _doc(req.doc_id)
-    out = ghs_stretch(doc.data, req.D, req.b, req.SP, req.LP, req.HP)
-    return _commit(doc, f"GHS 双曲拉伸 (D={req.D:.1f}, b={req.b:.1f})", _strip_doc_id(req.model_dump()), out, op="ghs")
+    inp, base_rev, base_mask = workspace.snapshot_for_mutation(doc)
+    out = ghs_stretch(inp, req.D, req.b, req.SP, req.LP, req.HP)
+    return _commit(
+        doc,
+        f"GHS 双曲拉伸 (D={req.D:.1f}, b={req.b:.1f})",
+        _strip_doc_id(req.model_dump()),
+        out,
+        op="ghs",
+        expected_revision=base_rev,
+        expected_mask_state=base_mask,
+    )
 
 
 @router.post("/mas")
 def run_mas(req: MASRequest) -> dict[str, Any]:
     doc = _doc(req.doc_id)
+    inp, base_rev, base_mask = workspace.snapshot_for_mutation(doc)
     out = mas_stretch(
-        doc.data, req.target_bg, req.aggressiveness, req.highlight_protect, req.color_preserve
+        inp, req.target_bg, req.aggressiveness, req.highlight_protect, req.color_preserve
     )
-    # After non-linear stretch, turn off STF so user sees true stretched pixels
-    doc.stf_enabled = False
     return _commit(
         doc,
         f"MAS 自适应拉伸 (bg={req.target_bg:.2f})",
         _strip_doc_id(req.model_dump()),
         out,
         op="mas",
+        expected_revision=base_rev,
+        expected_mask_state=base_mask,
+        disable_stf=True,
     )
 
 
 @router.post("/hdrmt")
 def run_hdrmt(req: HDRMTRequest) -> dict[str, Any]:
     doc = _doc(req.doc_id)
-    out = hdrmt(doc.data, req.n_layers, req.iterations, req.lightness_only, req.amount)
-    return _commit(doc, f"HDR 多尺度 (L={req.n_layers})", _strip_doc_id(req.model_dump()), out, op="hdrmt")
+    inp, base_rev, base_mask = workspace.snapshot_for_mutation(doc)
+    out = hdrmt(inp, req.n_layers, req.iterations, req.lightness_only, req.amount)
+    return _commit(
+        doc,
+        f"HDR 多尺度 (L={req.n_layers})",
+        _strip_doc_id(req.model_dump()),
+        out,
+        op="hdrmt",
+        expected_revision=base_rev,
+        expected_mask_state=base_mask,
+    )
 
 
 @router.post("/lhe")
 def run_lhe(req: LHERequest) -> dict[str, Any]:
     doc = _doc(req.doc_id)
-    out = local_histogram_equalization(doc.data, req.kernel_radius, req.contrast_limit, req.amount)
-    return _commit(doc, f"局部对比度增强 ({req.amount:.2f})", _strip_doc_id(req.model_dump()), out, op="lhe")
+    inp, base_rev, base_mask = workspace.snapshot_for_mutation(doc)
+    out = local_histogram_equalization(inp, req.kernel_radius, req.contrast_limit, req.amount)
+    return _commit(
+        doc,
+        f"局部对比度增强 ({req.amount:.2f})",
+        _strip_doc_id(req.model_dump()),
+        out,
+        op="lhe",
+        expected_revision=base_rev,
+        expected_mask_state=base_mask,
+    )
 
 
 def _safe_identifier(name: str) -> str:
@@ -601,6 +728,7 @@ def _safe_identifier(name: str) -> str:
 @router.post("/pixelmath")
 def run_pixelmath(req: PixelMathRequest) -> dict[str, Any]:
     doc = _doc(req.doc_id)
+    inp, base_rev, base_mask = workspace.snapshot_for_mutation(doc)
     named: dict[str, Any] = {}
     for other in workspace.documents.values():
         named[_safe_identifier(other.name)] = other.data
@@ -608,7 +736,7 @@ def run_pixelmath(req: PixelMathRequest) -> dict[str, Any]:
     external_images: set[str] = set()
     try:
         out = evaluate_pixelmath(
-            doc.data,
+            inp,
             named,
             req.use_single,
             req.expr_rgb,
@@ -640,6 +768,8 @@ def run_pixelmath(req: PixelMathRequest) -> dict[str, Any]:
         out,
         # An operation that reads other documents is saved as a materialized history step.
         op="" if external_images else "pixelmath",
+        expected_revision=base_rev,
+        expected_mask_state=base_mask,
     )
 
 
@@ -666,13 +796,14 @@ def run_local_mask_attach(req: LocalMaskSpecRequest) -> dict[str, Any]:
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
-    doc.mask_spec = dict(req.spec)
-    doc.mask_doc_id = None
-    doc.mask_enabled = req.enabled
-    doc.mask_inverted = req.inverted
-    doc.mask_show_overlay = req.show_overlay
-    doc.bump_mask_revision()
-    return {"document": doc.summary(), "mask_info": mask_info}
+    with doc.lock:
+        doc.mask_spec = dict(req.spec)
+        doc.mask_doc_id = None
+        doc.mask_enabled = req.enabled
+        doc.mask_inverted = req.inverted
+        doc.mask_show_overlay = req.show_overlay
+        doc.bump_mask_revision()
+        return {"document": doc.summary(), "mask_info": mask_info}
 
 
 @router.post("/mask/create")
@@ -749,53 +880,68 @@ def run_mask_create(req: MaskCreateRequest) -> dict[str, Any]:
         f"{base}_{suffix}", mask_arr, stf_enabled=False, stf_linked=True
     )
     if req.auto_attach:
-        doc.mask_spec = None
-        doc.mask_doc_id = mask_doc.id
-        doc.mask_enabled = True
-        doc.mask_inverted = False
-        doc.mask_show_overlay = True
-        doc.bump_mask_revision()
+        with doc.lock:
+            doc.mask_spec = None
+            doc.mask_doc_id = mask_doc.id
+            doc.mask_enabled = True
+            doc.mask_inverted = False
+            doc.mask_show_overlay = True
+            doc.bump_mask_revision()
     return {"mask_document": mask_doc.summary(), "target_document": doc.summary(), "mask_info": mask_info}
 
 
 @router.post("/mask/attach")
 def run_mask_attach(req: MaskAttachRequest) -> dict[str, Any]:
     doc = _doc(req.doc_id)
-    if req.mask_doc_id:
-        m_doc = _doc(req.mask_doc_id)
-        if m_doc.width != doc.width or m_doc.height != doc.height:
-            raise HTTPException(status_code=400, detail="蒙版与目标图像尺寸不一致")
-        doc.mask_doc_id = m_doc.id
-        doc.mask_spec = None
-    doc.mask_enabled = req.enabled
-    doc.mask_inverted = req.inverted
-    doc.mask_show_overlay = req.show_overlay
-    doc.bump_mask_revision()
-    return {"document": doc.summary()}
+    m_doc = _doc(req.mask_doc_id) if req.mask_doc_id else None
+    with lock_documents(doc, m_doc):
+        if m_doc is not None:
+            if m_doc.id not in workspace.documents:
+                raise HTTPException(status_code=404, detail=f"蒙版文档不存在: {m_doc.id}")
+            if m_doc.width != doc.width or m_doc.height != doc.height:
+                raise HTTPException(status_code=400, detail="蒙版与目标图像尺寸不一致")
+            doc.mask_doc_id = m_doc.id
+            doc.mask_spec = None
+        doc.mask_enabled = req.enabled
+        doc.mask_inverted = req.inverted
+        doc.mask_show_overlay = req.show_overlay
+        doc.bump_mask_revision()
+        return {"document": doc.summary()}
 
 
 @router.post("/mask/detach")
 def run_mask_detach(req: dict[str, str]) -> dict[str, Any]:
     doc = _doc(req.get("doc_id", ""))
-    doc.mask_doc_id = None
-    doc.mask_spec = None
-    doc.mask_show_overlay = False
-    doc.bump_mask_revision()
-    return {"document": doc.summary()}
+    with doc.lock:
+        doc.mask_doc_id = None
+        doc.mask_spec = None
+        doc.mask_show_overlay = False
+        doc.bump_mask_revision()
+        return {"document": doc.summary()}
 
 
 @router.post("/mlt")
 def run_mlt(req: MLTRequest) -> dict[str, Any]:
     doc = _doc(req.doc_id)
-    out = mlt_denoise(doc.data, req.layers)
-    return _commit(doc, "MLT 小波降噪", {"layers": req.layers} if req.layers else {}, out, op="mlt")
+    inp, base_rev, base_mask = workspace.snapshot_for_mutation(doc)
+    out = mlt_denoise(inp, req.layers)
+    return _commit(
+        doc,
+        "MLT 小波降噪",
+        {"layers": req.layers} if req.layers else {},
+        out,
+        op="mlt",
+        expected_revision=base_rev,
+        expected_mask_state=base_mask,
+    )
 
 
 @router.post("/deconvolution")
 def run_deconvolution(req: DeconvRequest) -> dict[str, Any]:
     doc = _doc(req.doc_id)
+    inp, base_rev, base_mask = workspace.snapshot_for_mutation(doc)
     out = rl_deconvolution(
-        doc.data, req.psf_sigma, req.iterations, req.deringing, req.luminance_only
+        inp, req.psf_sigma, req.iterations, req.deringing, req.luminance_only
     )
     return _commit(
         doc,
@@ -803,14 +949,25 @@ def run_deconvolution(req: DeconvRequest) -> dict[str, Any]:
         _strip_doc_id(req.model_dump()),
         out,
         op="deconvolution",
+        expected_revision=base_rev,
+        expected_mask_state=base_mask,
     )
 
 
 @router.post("/star-reduction")
 def run_star_reduction(req: StarReduceRequest) -> dict[str, Any]:
     doc = _doc(req.doc_id)
-    out = star_reduction(doc.data, req.strength, req.radius, req.threshold_sigma)
-    return _commit(doc, f"缩星 ({req.strength:.2f})", _strip_doc_id(req.model_dump()), out, op="star_reduction")
+    inp, base_rev, base_mask = workspace.snapshot_for_mutation(doc)
+    out = star_reduction(inp, req.strength, req.radius, req.threshold_sigma)
+    return _commit(
+        doc,
+        f"缩星 ({req.strength:.2f})",
+        _strip_doc_id(req.model_dump()),
+        out,
+        op="star_reduction",
+        expected_revision=base_rev,
+        expected_mask_state=base_mask,
+    )
 
 
 @router.post("/star-separate")
@@ -846,39 +1003,252 @@ def run_star_recombine(req: StarRecombineRequest) -> dict[str, Any]:
 
 @router.post("/auto-pipeline")
 def run_auto_pipeline(req: AutoPipelineRequest) -> dict[str, Any]:
+    from backend.engine.image_wcs import image_wcs, transform_image_wcs
+
     doc = _doc(req.doc_id)
     preset = AUTO_PRESETS.get(req.preset)
     if preset is None:
         raise HTTPException(status_code=400, detail=f"未知的一键预设: {req.preset}")
-    for step in preset["steps"]:
-        op = step["op"]
-        params = step.get("params") or {}
-        out, meta = apply_single_step(doc.data, op, params)
-        workspace.apply_with_mask(doc, step["label"], params, out, respect_mask=False, op=op, meta=meta)
-        if op in ("mas", "arcsinh", "ghs", "histogram"):
+    with workspace.lock_with_mask(doc):
+        cur = doc.data.copy()
+        base_hdr = dict(doc.header)
+        base_rev = int(doc.revision)
+        base_mask_state = workspace.effective_mask_state(doc)
+    cur_wcs = image_wcs(base_hdr)
+    base_non_wcs = {k: v for k, v in base_hdr.items() if k not in cur_wcs}
+    staged_preset: list[tuple[str, str, dict[str, Any], Any, dict[str, Any]]] = []
+    disable_stf = False
+    try:
+        for step in preset["steps"]:
+            op = get_process(str(step["op"])).id
+            params = dict(step.get("params") or {})
+            run_params = {**params, "header": {**base_non_wcs, **cur_wcs}} if (op in ("spcc", "spfc") and "header" not in params) else params
+            out, meta = apply_single_step(cur, op, run_params)
+            cur_wcs = transform_image_wcs(cur_wcs, cur.shape, out.shape, meta, masked=False)
+            staged_preset.append((op, str(step["label"]), params, out, meta))
+            cur = out
+            if op in ("mas", "arcsinh", "ghs", "histogram"):
+                disable_stf = True
+    except (ValueError, FileNotFoundError, RuntimeError) as exc:
+        raise HTTPException(status_code=400, detail=f"一键预设执行失败: {exc}") from exc
+    with workspace.lock_with_mask(doc):
+        if doc.revision != base_rev or workspace.effective_mask_state(doc) != base_mask_state:
+            raise HTTPException(status_code=409, detail="文档或关联蒙版在一键预设执行期间被并发修改，已中止提交")
+        for op, label, params, out, meta in staged_preset:
+            workspace.apply_with_mask(doc, label, params, out, respect_mask=False, op=op, meta=meta)
+        if disable_stf:
             doc.stf_enabled = False
-    doc.refresh_auto_stf()
-    return {"document": doc.summary(), "preset": preset["name"]}
+        doc.refresh_auto_stf()
+        return {"document": doc.summary(), "preset": preset["name"]}
 
 
 @router.post("/recipe/run")
 def run_recipe_steps(req: RecipeRunRequest) -> dict[str, Any]:
+    from backend.engine.ai_onnx import build_ai_replay_params
+    from backend.engine.mask import rasterize_mask_spec
+    from backend.state import MaskMismatchError, _blend_exact_mask
+
     doc = _doc(req.doc_id)
     if not req.steps:
         raise HTTPException(status_code=400, detail="配方步骤为空")
+    from backend.engine.image_wcs import image_wcs
+    from backend.engine.pipeline import _recipe_needs_origin_fp, resolve_recipe_step_wcs_after, resolve_recipe_step_wcs_before
+    from backend.state import _has_any_celestial_wcs, _image_content_fingerprint, _mask_array_digest, _wcs_chain_anchor_key
+
+    with workspace.lock_with_mask(doc):
+        base_rev = doc.revision
+        base_mask_state = workspace.effective_mask_state(doc)
+        cur = doc.data.copy()
+        base_hdr = dict(doc.header)
+        active_mask = workspace.resolve_mask(doc, strict=True)
+        active_mask_inv = bool(doc.mask_inverted)
+        active_mask_spec = dict(doc.mask_spec) if doc.mask_spec else None
+        # Track whether this document had a celestial WCS or spatial geometry along its active history (R22-P0-03..R25-P0-02)
+        doc_ever_had_wcs = (
+            bool(doc.truncated_had_wcs)
+            or bool(doc.initial_has_wcs)
+            or any(_has_any_celestial_wcs(h.wcs, h._shape) for h in doc.history[: doc.history_index + 1])
+        )
+        target_has_prior_geometry = bool(doc.history_truncated) or any(
+            h.enabled
+            and (
+                h.op in ("geometry", "auto_crop")
+                or h._shape[:2] != doc.history[0]._shape[:2]
+                or h.pixel_transform is not None
+                or h.invalidate_wcs
+            )
+            for h in doc.history[1 : doc.history_index + 1]
+        )
+
+    orig_wcs = image_wcs(base_hdr)
+    cur_wcs = dict(orig_wcs)
+    base_non_wcs = {k: v for k, v in base_hdr.items() if k not in orig_wcs}
+    init_shape = [int(cur.shape[0]), int(cur.shape[1])]
+    target_was_solved = _has_any_celestial_wcs(orig_wcs, tuple(init_shape)) or doc_ever_had_wcs
+    orig_fp = _image_content_fingerprint(cur) if _recipe_needs_origin_fp(req.steps) else None
+    chain_sigs: list[list[Any]] = []
+    staged: list[tuple[str, str, dict[str, Any], Any, dict[str, Any], Any | None, dict[str, Any] | None, bool, str | None, dict[str, Any], dict[str, Any] | None, bool, tuple[dict[str, Any], list[Any]] | None, tuple[list[Any], dict[str, Any], dict[str, Any]] | None]] = []
+    disable_stf = False
+    _geo_mask_kinds = {"linear", "linear_gradient", "gradient", "radial", "ellipse"}
+    _semantic_mask_kinds = {"sky_ground", "sky", "ground"}
+
+    def _is_geometric_mask_spec(spec: dict[str, Any] | None) -> bool:
+        if not isinstance(spec, dict) or not spec:
+            return False
+        k = str(spec.get("type") or spec.get("mode") or "linear_gradient").lower().strip()
+        if k in _geo_mask_kinds:
+            return True
+        if k == "intersect":
+            subs = spec.get("masks")
+            return isinstance(subs, list) and bool(subs) and all(_is_geometric_mask_spec(s) for s in subs)
+        return False
+
+    def _has_semantic_mask_spec(spec: dict[str, Any] | None) -> bool:
+        if not isinstance(spec, dict) or not spec:
+            return False
+        k = str(spec.get("type") or spec.get("mode") or "linear_gradient").lower().strip()
+        if k in _semantic_mask_kinds:
+            return True
+        if k == "intersect":
+            subs = spec.get("masks")
+            return isinstance(subs, list) and any(_has_semantic_mask_spec(s) for s in subs)
+        return False
+
+    active_is_geo = _is_geometric_mask_spec(active_mask_spec)
+    active_is_semantic = _has_semantic_mask_spec(active_mask_spec)
+
+    def _resolve_active_step_mask(cur_arr: Any, step_label: str) -> tuple[Any, bool]:
+        # Data-dependent semantic masks (sky_ground) must recompute against the live step input `cur_arr` (R12-P1-02)
+        if active_is_semantic and active_mask_spec is not None:
+            step_m = rasterize_mask_spec(active_mask_spec, cur_arr.shape[:2], data=cur_arr)
+            if active_mask_inv:
+                step_m = np.where(step_m >= 1.0, 0.0, np.where(step_m <= 0.0, 1.0, 1.0 - step_m)).astype(np.float32)
+            return np.clip(step_m, 0.0, 1.0).astype(np.float32), False
+        if active_mask is not None and active_mask.shape[:2] == cur_arr.shape[:2]:
+            return active_mask, active_is_geo
+        if active_is_geo and active_mask_spec is not None:
+            step_m = rasterize_mask_spec(active_mask_spec, cur_arr.shape[:2], data=cur_arr)
+            if active_mask_inv:
+                step_m = np.where(step_m >= 1.0, 0.0, np.where(step_m <= 0.0, 1.0, 1.0 - step_m)).astype(np.float32)
+            return np.clip(step_m, 0.0, 1.0).astype(np.float32), True
+        raise MaskMismatchError(
+            f"活动蒙版尺寸 ({active_mask.shape[1]}x{active_mask.shape[0]}) 与配方步骤「{step_label}」输入图像网格 "
+            f"({cur_arr.shape[1]}x{cur_arr.shape[0]}) 不一致，已阻止忽略蒙版执行全局修改"
+        )
+
     try:
         for step in req.steps:
-            op = str(step.get("op", ""))
-            params = step.get("params") or {}
+            op = get_process(str(step.get("op", ""))).id
+            params = dict(step.get("params") or {})
             label = str(step.get("label") or op)
-            out, meta = apply_single_step(doc.data, op, params)
-            workspace.apply_with_mask(doc, label, params, out, respect_mask=True, op=op, meta=meta)
+            raw_ms = step.get("mask_spec")
+            if raw_ms is not None:
+                if not isinstance(raw_ms, dict) or not raw_ms:
+                    raise ValueError(f"配方步骤「{label}」的 mask_spec 无效（不能为空对象）")
+                step_mask_spec = raw_ms
+            else:
+                step_mask_spec = None
+            step_mask_inv = bool(step.get("mask_inverted", False))
+            run_params, step_cal_wcs, step_cal_tracks, step_cal_anchor = resolve_recipe_step_wcs_before(
+                op, params, step, cur.shape, cur_wcs, base_non_wcs, init_shape, orig_wcs, chain_sigs,
+                target_was_solved=target_was_solved,
+                orig_fp=orig_fp,
+                target_has_prior_geometry=target_has_prior_geometry,
+            )
+            out, meta = apply_single_step(cur, op, run_params)
+            if step_mask_spec is not None and out.shape[:2] == cur.shape[:2]:
+                step_m = rasterize_mask_spec(step_mask_spec, cur.shape[:2], data=cur)
+                if step_mask_inv:
+                    step_m = np.where(step_m >= 1.0, 0.0, np.where(step_m <= 0.0, 1.0, 1.0 - step_m)).astype(np.float32)
+                if active_mask is not None:
+                    # Intersect recipe step mask with target document's active protection mask so protected pixels never leak (R11-P1-02)
+                    act_m, is_geo_act = _resolve_active_step_mask(cur, label)
+                    eff_m = np.clip(step_m * act_m, 0.0, 1.0).astype(np.float32)
+                    out = _blend_exact_mask(cur, out, eff_m)
+                    step_mask_digest = _mask_array_digest(eff_m)
+                    if is_geo_act and active_mask_spec is not None and _is_geometric_mask_spec(step_mask_spec):
+                        # Keep purely geometric intersection parametric so editing/disabling upstream crops re-rasterizes cleanly (R12-P1-01)
+                        rec_mask_snap = None
+                        rec_mask_spec = {
+                            "type": "intersect",
+                            "masks": [
+                                {**step_mask_spec, "mask_inverted": step_mask_inv},
+                                {**active_mask_spec, "mask_inverted": active_mask_inv},
+                            ],
+                        }
+                        rec_mask_inv = False
+                    else:
+                        rec_mask_snap = eff_m
+                        rec_mask_spec = None
+                        rec_mask_inv = False
+                    masked_flag = True
+                else:
+                    out = _blend_exact_mask(cur, out, step_m)
+                    step_mask_digest = _mask_array_digest(step_m)
+                    rec_mask_snap = None
+                    rec_mask_spec = step_mask_spec
+                    rec_mask_inv = step_mask_inv
+                    masked_flag = True
+            elif step_mask_spec is None and active_mask is not None and out.shape[:2] == cur.shape[:2]:
+                act_m, is_geo = _resolve_active_step_mask(cur, label)
+                out = _blend_exact_mask(cur, out, act_m)
+                step_mask_digest = _mask_array_digest(act_m)
+                rec_mask_snap = None if is_geo else act_m
+                rec_mask_spec = active_mask_spec
+                rec_mask_inv = active_mask_inv
+                masked_flag = True
+            else:
+                step_mask_digest = None
+                rec_mask_snap = None
+                rec_mask_spec = None
+                rec_mask_inv = False
+                masked_flag = False
+            cur_wcs, step_anchor = resolve_recipe_step_wcs_after(
+                step, op, params, cur.shape, out.shape, cur_wcs, meta, masked_flag, init_shape, orig_wcs, chain_sigs,
+                target_was_solved=target_was_solved,
+                mask_digest=step_mask_digest,
+                orig_fp=orig_fp,
+                target_has_prior_geometry=target_has_prior_geometry,
+            )
+            commit_params = build_ai_replay_params(params, meta) if op == "ai_onnx" else params
+            staged.append((op, label, commit_params, out, meta, rec_mask_snap, rec_mask_spec, rec_mask_inv, step_mask_digest, dict(cur_wcs), step_cal_wcs, step_cal_tracks, step_anchor, step_cal_anchor))
+            cur = out
             if op in ("mas", "arcsinh", "ghs", "histogram"):
-                doc.stf_enabled = False
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
-    doc.refresh_auto_stf()
-    return {"document": doc.summary()}
+                disable_stf = True
+    except (ValueError, FileNotFoundError, RuntimeError) as exc:
+        raise HTTPException(status_code=400, detail=f"配方执行失败: {exc}") from exc
+
+    with workspace.lock_with_mask(doc):
+        if doc.revision != base_rev or workspace.effective_mask_state(doc) != base_mask_state:
+            raise HTTPException(status_code=409, detail="文档或关联蒙版在配方执行期间被并发修改，已中止提交")
+        for op, label, commit_params, out, meta, rec_mask_snap, rec_mask_spec, rec_mask_inv, step_mask_digest, step_wcs, step_cal_wcs, step_cal_tracks, step_anchor, step_cal_anchor in staged:
+            doc.push_history(
+                label=label,
+                params=commit_params,
+                new_data=out,
+                op=op,
+                mask_snapshot=rec_mask_snap,
+                mask_inverted=rec_mask_inv,
+                mask_spec=rec_mask_spec,
+                mask_digest=step_mask_digest,
+                meta=meta,
+                wcs=step_wcs,
+                calibration_wcs=step_cal_wcs,
+                calibration_tracks_wcs=step_cal_tracks if step_cal_wcs is not None else None,
+            )
+            if step_anchor is not None:
+                ent = doc.history[doc.history_index]
+                ent.anchored_wcs = dict(step_anchor[0])
+                ent.anchored_wcs_key = _wcs_chain_anchor_key(doc.history, doc.history_index)
+            if step_cal_anchor is not None:
+                ent = doc.history[doc.history_index]
+                ent.calibration_anchor_key = _wcs_chain_anchor_key(doc.history, doc.history_index - 1)
+                ent.calibration_expected_input_wcs = dict(step_cal_anchor[1])
+                ent.anchored_calibration_wcs = dict(step_cal_anchor[2])
+        if disable_stf:
+            doc.stf_enabled = False
+        doc.refresh_auto_stf()
+        return {"document": doc.summary()}
 
 
 class GenericProcessRequest(BaseModel):
@@ -903,17 +1273,39 @@ def get_process_catalog() -> dict[str, Any]:
 
 @router.post("/run")
 def run_generic_process(req: GenericProcessRequest) -> dict[str, Any]:
-    """Execute any standardized process from PROCESS_REGISTRY and commit to history."""
+    """Execute any standardized process from PROCESS_REGISTRY and commit atomically with stale-revision guard (P0-01)."""
     doc = _doc(req.doc_id)
+    with workspace.lock_with_mask(doc):
+        input_copy = doc.data.copy()
+        hdr_copy = dict(doc.header)
+        base_rev = int(doc.revision)
+        base_mask_state = workspace.effective_mask_state(doc)
     try:
         spec = get_process(req.op)
-        out, meta = run_registered_process(req.op, doc.data, req.params)
-    except ValueError as exc:
+        run_params = {**req.params, "header": hdr_copy} if (spec.id in ("spcc", "spfc") and "header" not in req.params) else req.params
+        out, meta = run_registered_process(spec.id, input_copy, run_params)
+    except (ValueError, FileNotFoundError, RuntimeError) as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
-    if spec.disables_stf:
-        doc.stf_enabled = False
-    res = _commit(doc, spec.name, req.params, out, op=spec.id, meta=meta)
+    commit_params = req.params
+    commit_label = spec.name
+    if spec.id == "ai_onnx":
+        from backend.engine.ai_onnx import build_ai_replay_params
+
+        commit_params = build_ai_replay_params(req.params, meta)
+        commit_label = f"AI 推理 ({commit_params['model_name']}:{commit_params['task']})"
+
+    res = _commit(
+        doc,
+        commit_label,
+        commit_params,
+        out,
+        op=spec.id,
+        meta=meta,
+        expected_revision=base_rev,
+        expected_mask_state=base_mask_state,
+        disable_stf=bool(spec.disables_stf),
+    )
     res["meta"] = meta
     return res
 
@@ -922,64 +1314,99 @@ def run_generic_process(req: GenericProcessRequest) -> dict[str, Any]:
 def preview_generic_process(req: LivePreviewRequest) -> Response:
     """Non-destructive real-time preview (full downsampled or 1:1 native pixel ROI)."""
     import cv2
+    from backend.state import _blend_exact_mask
 
     doc = _doc(req.doc_id)
-    arr = doc.data
-    h, w = arr.shape[:2]
-    mask = workspace.resolve_mask(doc)
+    with workspace.lock_with_mask(doc) as m_doc:
+        full_arr = doc.data.copy()
+        hdr_copy = dict(doc.header)
+        full_mask = workspace._resolve_mask_locked(doc, m_doc, strict=False)
+        doc_stf_enabled = bool(doc.stf_enabled)
+        doc_stf_linked = bool(doc.stf_linked)
+        doc_stf_params = {k: list(v) for k, v in doc.stf_params.items()}
+        doc_mask_overlay = bool(doc.mask_show_overlay)
+    h, w = full_arr.shape[:2]
+
+    try:
+        spec = get_process(req.op)
+    except ValueError as exc:
+        raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     pad_top = pad_left = 0
     roi_w = roi_h = 0
     using_roi = False
+    rx = ry = rw = rh = 0
     if req.preview_roi and all(k in req.preview_roi for k in ("x", "y", "w", "h")):
         rx = max(0, min(w - 16, int(req.preview_roi["x"])))
         ry = max(0, min(h - 16, int(req.preview_roi["y"])))
         rw = max(16, min(w - rx, int(req.preview_roi["w"])))
         rh = max(16, min(h - ry, int(req.preview_roi["h"])))
-        margin = 16
-        x0 = max(0, rx - margin)
-        y0 = max(0, ry - margin)
-        x1 = min(w, rx + rw + margin)
-        y1 = min(h, ry + rh + margin)
-        arr = arr[y0:y1, x0:x1]
-        if mask is not None:
-            mask = mask[y0:y1, x0:x1]
-        pad_left = rx - x0
-        pad_top = ry - y0
         roi_w, roi_h = rw, rh
         using_roi = True
-    elif max(h, w) > req.max_dim:
-        sc = req.max_dim / float(max(h, w))
-        nw, nh = max(16, int(round(w * sc))), max(16, int(round(h * sc)))
-        arr = cv2.resize(arr, (nw, nh), interpolation=cv2.INTER_AREA)
-        if mask is not None:
-            mask = cv2.resize(mask, (nw, nh), interpolation=cv2.INTER_AREA)
 
-    try:
-        spec = get_process(req.op)
-        out, _ = run_registered_process(req.op, arr, req.params)
-    except ValueError as exc:
-        raise HTTPException(status_code=400, detail=str(exc)) from exc
+    if spec.id in ("spcc", "spfc"):
+        # Global-field catalog photometry must evaluate on the full-frame star field + full-frame WCS before ROI slicing or preview resizing (R15-P1-06, R16-P1-05, R17-P1-05)
+        try:
+            run_params = {**req.params, "header": hdr_copy} if "header" not in req.params else req.params
+            out_full, _ = run_registered_process(spec.id, full_arr, run_params)
+        except (ValueError, FileNotFoundError, RuntimeError) as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
+        if full_mask is not None and out_full.shape[:2] == full_mask.shape[:2] and out_full.shape == full_arr.shape:
+            out_full = _blend_exact_mask(full_arr, out_full, full_mask)
+        if using_roi and out_full.shape[:2] == full_arr.shape[:2]:
+            out = out_full[ry : ry + rh, rx : rx + rw]
+            mask = full_mask[ry : ry + rh, rx : rx + rw] if full_mask is not None else None
+        elif max(h, w) > req.max_dim:
+            sc = req.max_dim / float(max(h, w))
+            nw, nh = max(16, int(round(w * sc))), max(16, int(round(h * sc)))
+            out = cv2.resize(out_full, (nw, nh), interpolation=cv2.INTER_AREA)
+            mask = cv2.resize(full_mask, (nw, nh), interpolation=cv2.INTER_AREA) if full_mask is not None else None
+        else:
+            out = out_full
+            mask = full_mask
+    else:
+        arr = full_arr
+        mask = full_mask
+        if using_roi:
+            margin = 16
+            x0 = max(0, rx - margin)
+            y0 = max(0, ry - margin)
+            x1 = min(w, rx + rw + margin)
+            y1 = min(h, ry + rh + margin)
+            arr = arr[y0:y1, x0:x1]
+            if mask is not None:
+                mask = mask[y0:y1, x0:x1]
+            pad_left = rx - x0
+            pad_top = ry - y0
+        elif max(h, w) > req.max_dim:
+            sc = req.max_dim / float(max(h, w))
+            nw, nh = max(16, int(round(w * sc))), max(16, int(round(h * sc)))
+            arr = cv2.resize(arr, (nw, nh), interpolation=cv2.INTER_AREA)
+            if mask is not None:
+                mask = cv2.resize(mask, (nw, nh), interpolation=cv2.INTER_AREA)
 
-    if mask is not None and out.shape[:2] == mask.shape[:2]:
-        m = mask[..., None] if out.ndim == 3 else mask
-        if out.shape == arr.shape:
-            out = arr * (1.0 - m) + out * m
+        try:
+            out, _ = run_registered_process(spec.id, arr, req.params)
+        except (ValueError, FileNotFoundError, RuntimeError) as exc:
+            raise HTTPException(status_code=400, detail=str(exc)) from exc
 
-    if using_roi and out.shape[:2] == arr.shape[:2]:
-        out = out[pad_top : pad_top + roi_h, pad_left : pad_left + roi_w]
-        if mask is not None:
-            mask = mask[pad_top : pad_top + roi_h, pad_left : pad_left + roi_w]
+        if mask is not None and out.shape[:2] == mask.shape[:2] and out.shape == arr.shape:
+            out = _blend_exact_mask(arr, out, mask)
 
-    use_stf = False if spec.disables_stf else doc.stf_enabled
+        if using_roi and out.shape[:2] == arr.shape[:2]:
+            out = out[pad_top : pad_top + roi_h, pad_left : pad_left + roi_w]
+            if mask is not None:
+                mask = mask[pad_top : pad_top + roi_h, pad_left : pad_left + roi_w]
+
+    use_stf = False if spec.disables_stf else doc_stf_enabled
     # Reuse doc.stf_params on 1:1 ROI so preview brightness/contrast matches surrounding canvas!
-    stf_params = (doc.stf_params if using_roi else compute_auto_stf(out, linked=doc.stf_linked)) if use_stf else None
+    stf_params = (doc_stf_params if using_roi else compute_auto_stf(out, linked=doc_stf_linked)) if use_stf else None
     png = render_preview_png(
         out,
         stf_enabled=use_stf,
         stf_params=stf_params,
         mask_data=mask if out.shape[:2] == (roi_h, roi_w) or not using_roi else None,
-        show_mask_overlay=doc.mask_show_overlay if (not using_roi or out.shape[:2] == (roi_h, roi_w)) else False,
+        show_mask_overlay=doc_mask_overlay if (not using_roi or out.shape[:2] == (roi_h, roi_w)) else False,
         max_dim=max(roi_w, roi_h, req.max_dim),
     )
     return Response(content=png, media_type="image/png")
@@ -994,8 +1421,16 @@ def get_dynamic_psf(req: dict[str, str]) -> dict[str, Any]:
 @router.post("/clone-stamp")
 def run_clone_stamp(req: CloneStampRequest) -> dict[str, Any]:
     doc = _doc(req.doc_id)
+    inp, base_rev, base_mask = workspace.snapshot_for_mutation(doc)
     try:
-        out = apply_clone_stamp(doc.data, req.strokes)
+        out = apply_clone_stamp(inp, req.strokes)
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
-    return _commit(doc, f"仿制图章 ({len(req.strokes)}笔)", {"strokes": len(req.strokes)}, out)
+    return _commit(
+        doc,
+        f"仿制图章 ({len(req.strokes)}笔)",
+        {"strokes": len(req.strokes)},
+        out,
+        expected_revision=base_rev,
+        expected_mask_state=base_mask,
+    )

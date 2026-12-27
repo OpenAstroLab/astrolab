@@ -8,7 +8,7 @@
 def run_bxt_radial_endpoint(req: BXTRadialRequest) -> dict[str, Any]
 ```
 
-[Source](../../../../../backend/api/v105_routes.py#L55-L69)
+[Source](../../../../../backend/api/v105_routes.py#L55-L73)
 
 ## `get_fft_spectrum_preview`
 
@@ -16,7 +16,7 @@ def run_bxt_radial_endpoint(req: BXTRadialRequest) -> dict[str, Any]
 def get_fft_spectrum_preview(doc_id: str, max_dim: int = 512) -> dict[str, Any]
 ```
 
-[Source](../../../../../backend/api/v105_routes.py#L73-L81)
+[Source](../../../../../backend/api/v105_routes.py#L77-L85)
 
 ## `apply_fft_interactive_notch_endpoint`
 
@@ -24,7 +24,7 @@ def get_fft_spectrum_preview(doc_id: str, max_dim: int = 512) -> dict[str, Any]
 def apply_fft_interactive_notch_endpoint(req: FFTInteractiveNotchRequest) -> dict[str, Any]
 ```
 
-[Source](../../../../../backend/api/v105_routes.py#L85-L97)
+[Source](../../../../../backend/api/v105_routes.py#L89-L105)
 
 ## `list_external_ai_manifests`
 
@@ -32,7 +32,7 @@ def apply_fft_interactive_notch_endpoint(req: FFTInteractiveNotchRequest) -> dic
 def list_external_ai_manifests() -> dict[str, Any]
 ```
 
-[Source](../../../../../backend/api/v105_routes.py#L101-L102)
+[Source](../../../../../backend/api/v105_routes.py#L109-L110)
 
 ## `register_external_ai_manifest_endpoint`
 
@@ -40,4 +40,4 @@ def list_external_ai_manifests() -> dict[str, Any]
 def register_external_ai_manifest_endpoint(req: ExternalAIManifestRequest) -> dict[str, Any]
 ```
 
-[Source](../../../../../backend/api/v105_routes.py#L106-L108)
+[Source](../../../../../backend/api/v105_routes.py#L114-L119)

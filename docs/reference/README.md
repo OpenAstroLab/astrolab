@@ -2,7 +2,7 @@
 
 [Documentation home](../Documentation.md) · [Feature examples](../examples/README.md)
 
-Reference entries for **1,218** named functions, methods, and native declarations in **84** first-party source files. Each entry includes a signature and source link. Source comments and matching example or test call sites are included where available.
+Reference entries for **1,428** named functions, methods, and native declarations in **87** first-party source files. Each entry includes a signature and source link. Source comments and matching example or test call sites are included where available.
 
 The reference includes internal helpers for contributors. Test definitions, imported fixtures, vendored dependencies, generated sources and anonymous callbacks are outside this index. A declaration and its implementation can both appear.
 
@@ -12,12 +12,13 @@ The reference includes internal helpers for contributors. Test definitions, impo
 
 ## backend
 
+- [backend/api/ai_blindtest.py](modules/backend/api/ai_blindtest.py.md) (18)
 - [backend/api/documents.py](modules/backend/api/documents.py.md) (38)
 - [backend/api/downloads.py](modules/backend/api/downloads.py.md) (1)
 - [backend/api/jobs.py](modules/backend/api/jobs.py.md) (16)
-- [backend/api/processes.py](modules/backend/api/processes.py.md) (39)
+- [backend/api/processes.py](modules/backend/api/processes.py.md) (42)
 - [backend/api/stacking.py](modules/backend/api/stacking.py.md) (6)
-- [backend/api/tools.py](modules/backend/api/tools.py.md) (43)
+- [backend/api/tools.py](modules/backend/api/tools.py.md) (45)
 - [backend/api/v105_routes.py](modules/backend/api/v105_routes.py.md) (5)
 - [backend/api/v10_routes.py](modules/backend/api/v10_routes.py.md) (7)
 - [backend/api/v110_routes.py](modules/backend/api/v110_routes.py.md) (6)
@@ -26,7 +27,8 @@ The reference includes internal helpers for contributors. Test definitions, impo
 - [backend/cli.py](modules/backend/cli.py.md) (46)
 - [backend/engine/accel.py](modules/backend/engine/accel.py.md) (12)
 - [backend/engine/advanced.py](modules/backend/engine/advanced.py.md) (17)
-- [backend/engine/ai_onnx.py](modules/backend/engine/ai_onnx.py.md) (43)
+- [backend/engine/ai_blindtest.py](modules/backend/engine/ai_blindtest.py.md) (77)
+- [backend/engine/ai_onnx.py](modules/backend/engine/ai_onnx.py.md) (59)
 - [backend/engine/astrometry.py](modules/backend/engine/astrometry.py.md) (21)
 - [backend/engine/background.py](modules/backend/engine/background.py.md) (10)
 - [backend/engine/benchmark.py](modules/backend/engine/benchmark.py.md) (3)
@@ -43,9 +45,9 @@ The reference includes internal helpers for contributors. Test definitions, impo
 - [backend/engine/fft_filter.py](modules/backend/engine/fft_filter.py.md) (5)
 - [backend/engine/geometry.py](modules/backend/engine/geometry.py.md) (6)
 - [backend/engine/gpu_metal.py](modules/backend/engine/gpu_metal.py.md) (11)
-- [backend/engine/image_wcs.py](modules/backend/engine/image_wcs.py.md) (4)
-- [backend/engine/io_handler.py](modules/backend/engine/io_handler.py.md) (24)
-- [backend/engine/jobs.py](modules/backend/engine/jobs.py.md) (19)
+- [backend/engine/image_wcs.py](modules/backend/engine/image_wcs.py.md) (6)
+- [backend/engine/io_handler.py](modules/backend/engine/io_handler.py.md) (29)
+- [backend/engine/jobs.py](modules/backend/engine/jobs.py.md) (21)
 - [backend/engine/lucky_imaging.py](modules/backend/engine/lucky_imaging.py.md) (19)
 - [backend/engine/macos_native.py](modules/backend/engine/macos_native.py.md) (3)
 - [backend/engine/mask.py](modules/backend/engine/mask.py.md) (13)
@@ -55,11 +57,11 @@ The reference includes internal helpers for contributors. Test definitions, impo
 - [backend/engine/painting.py](modules/backend/engine/painting.py.md) (1)
 - [backend/engine/palette_live.py](modules/backend/engine/palette_live.py.md) (7)
 - [backend/engine/photometry.py](modules/backend/engine/photometry.py.md) (8)
-- [backend/engine/pipeline.py](modules/backend/engine/pipeline.py.md) (2)
+- [backend/engine/pipeline.py](modules/backend/engine/pipeline.py.md) (11)
 - [backend/engine/pixelmath.py](modules/backend/engine/pixelmath.py.md) (6)
 - [backend/engine/plugin_sandbox.py](modules/backend/engine/plugin_sandbox.py.md) (11)
 - [backend/engine/preprocess.py](modules/backend/engine/preprocess.py.md) (29)
-- [backend/engine/project.py](modules/backend/engine/project.py.md) (4)
+- [backend/engine/project.py](modules/backend/engine/project.py.md) (5)
 - [backend/engine/pyramid.py](modules/backend/engine/pyramid.py.md) (7)
 - [backend/engine/starscape_stack.py](modules/backend/engine/starscape_stack.py.md) (18)
 - [backend/engine/stf.py](modules/backend/engine/stf.py.md) (9)
@@ -69,9 +71,9 @@ The reference includes internal helpers for contributors. Test definitions, impo
 - [backend/engine/wbpp_inputs.py](modules/backend/engine/wbpp_inputs.py.md) (6)
 - [backend/engine/wbpp_streaming.py](modules/backend/engine/wbpp_streaming.py.md) (7)
 - [backend/engine/xpsd_catalog.py](modules/backend/engine/xpsd_catalog.py.md) (11)
-- [backend/main.py](modules/backend/main.py.md) (3)
-- [backend/registry.py](modules/backend/registry.py.md) (27)
-- [backend/state.py](modules/backend/state.py.md) (50)
+- [backend/main.py](modules/backend/main.py.md) (5)
+- [backend/registry.py](modules/backend/registry.py.md) (28)
+- [backend/state.py](modules/backend/state.py.md) (73)
 
 ## examples
 
@@ -79,7 +81,8 @@ The reference includes internal helpers for contributors. Test definitions, impo
 
 ## frontend
 
-- [frontend/js/api.js](modules/frontend/js/api.js.md) (107)
+- [frontend/js/ai_blindtest.js](modules/frontend/js/ai_blindtest.js.md) (31)
+- [frontend/js/api.js](modules/frontend/js/api.js.md) (115)
 - [frontend/js/app.js](modules/frontend/js/app.js.md) (136)
 - [frontend/js/blink.js](modules/frontend/js/blink.js.md) (4)
 - [frontend/js/command_palette.js](modules/frontend/js/command_palette.js.md) (9)
@@ -89,11 +92,11 @@ The reference includes internal helpers for contributors. Test definitions, impo
 - [frontend/js/stacking.js](modules/frontend/js/stacking.js.md) (7)
 - [frontend/js/store.js](modules/frontend/js/store.js.md) (4)
 - [frontend/js/viewport.js](modules/frontend/js/viewport.js.md) (24)
-- [frontend/js/webgl_renderer.js](modules/frontend/js/webgl_renderer.js.md) (13)
+- [frontend/js/webgl_renderer.js](modules/frontend/js/webgl_renderer.js.md) (14)
 
 ## macos_app
 
-- [macos_app/AstroLabLauncher.m](modules/macos_app/AstroLabLauncher.m.md) (23)
+- [macos_app/AstroLabLauncher.m](modules/macos_app/AstroLabLauncher.m.md) (32)
 - [macos_app/QuickLook/generate_ql_preview.py](modules/macos_app/QuickLook/generate_ql_preview.py.md) (1)
 - [macos_app/astro_app_entry.py](modules/macos_app/astro_app_entry.py.md) (10)
 

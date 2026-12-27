@@ -8,7 +8,7 @@
 def coerce(self, value: Any) -> Any
 ```
 
-[Source](../../../../backend/registry.py#L90-L101)
+[Source](../../../../backend/registry.py#L91-L102)
 
 ## `ParamSpec.to_dict`
 
@@ -16,7 +16,7 @@ def coerce(self, value: Any) -> Any
 def to_dict(self) -> dict[str, Any]
 ```
 
-[Source](../../../../backend/registry.py#L103-L113)
+[Source](../../../../backend/registry.py#L104-L114)
 
 ## `ProcessSpec.to_dict`
 
@@ -24,7 +24,7 @@ def to_dict(self) -> dict[str, Any]
 def to_dict(self) -> dict[str, Any]
 ```
 
-[Source](../../../../backend/registry.py#L131-L143)
+[Source](../../../../backend/registry.py#L132-L144)
 
 ## `_wrap_simple`
 
@@ -32,7 +32,7 @@ def to_dict(self) -> dict[str, Any]
 def _wrap_simple(func: Callable[..., np.ndarray]) -> Callable[[np.ndarray, dict[str, Any]], tuple[np.ndarray, dict[str, Any]]]
 ```
 
-[Source](../../../../backend/registry.py#L146-L150)
+[Source](../../../../backend/registry.py#L147-L151)
 
 ## `_wrap_simple._runner`
 
@@ -40,7 +40,7 @@ def _wrap_simple(func: Callable[..., np.ndarray]) -> Callable[[np.ndarray, dict[
 def _runner(data: np.ndarray, p: dict[str, Any]) -> tuple[np.ndarray, dict[str, Any]]
 ```
 
-[Source](../../../../backend/registry.py#L147-L148)
+[Source](../../../../backend/registry.py#L148-L149)
 
 ## `_run_abe`
 
@@ -48,7 +48,7 @@ def _runner(data: np.ndarray, p: dict[str, Any]) -> tuple[np.ndarray, dict[str, 
 def _run_abe(data: np.ndarray, p: dict[str, Any]) -> tuple[np.ndarray, dict[str, Any]]
 ```
 
-[Source](../../../../backend/registry.py#L153-L155)
+[Source](../../../../backend/registry.py#L154-L156)
 
 ## `_run_bxt_lite`
 
@@ -56,7 +56,7 @@ def _run_abe(data: np.ndarray, p: dict[str, Any]) -> tuple[np.ndarray, dict[str,
 def _run_bxt_lite(data: np.ndarray, p: dict[str, Any]) -> tuple[np.ndarray, dict[str, Any]]
 ```
 
-[Source](../../../../backend/registry.py#L158-L159)
+[Source](../../../../backend/registry.py#L159-L160)
 
 ## `_run_linear_dehaze`
 
@@ -64,7 +64,7 @@ def _run_bxt_lite(data: np.ndarray, p: dict[str, Any]) -> tuple[np.ndarray, dict
 def _run_linear_dehaze(data: np.ndarray, p: dict[str, Any]) -> tuple[np.ndarray, dict[str, Any]]
 ```
 
-[Source](../../../../backend/registry.py#L162-L163)
+[Source](../../../../backend/registry.py#L163-L164)
 
 ## `_run_fft_notch`
 
@@ -72,7 +72,7 @@ def _run_linear_dehaze(data: np.ndarray, p: dict[str, Any]) -> tuple[np.ndarray,
 def _run_fft_notch(data: np.ndarray, p: dict[str, Any]) -> tuple[np.ndarray, dict[str, Any]]
 ```
 
-[Source](../../../../backend/registry.py#L166-L167)
+[Source](../../../../backend/registry.py#L167-L168)
 
 ## `_run_auto_crop`
 
@@ -80,7 +80,7 @@ def _run_fft_notch(data: np.ndarray, p: dict[str, Any]) -> tuple[np.ndarray, dic
 def _run_auto_crop(data: np.ndarray, p: dict[str, Any]) -> tuple[np.ndarray, dict[str, Any]]
 ```
 
-[Source](../../../../backend/registry.py#L170-L173)
+[Source](../../../../backend/registry.py#L171-L174)
 
 ## `_run_geometry`
 
@@ -88,7 +88,7 @@ def _run_auto_crop(data: np.ndarray, p: dict[str, Any]) -> tuple[np.ndarray, dic
 def _run_geometry(data: np.ndarray, p: dict[str, Any]) -> tuple[np.ndarray, dict[str, Any]]
 ```
 
-[Source](../../../../backend/registry.py#L176-L182)
+[Source](../../../../backend/registry.py#L177-L183)
 
 ## `_run_dbe`
 
@@ -96,7 +96,7 @@ def _run_geometry(data: np.ndarray, p: dict[str, Any]) -> tuple[np.ndarray, dict
 def _run_dbe(data: np.ndarray, p: dict[str, Any]) -> tuple[np.ndarray, dict[str, Any]]
 ```
 
-[Source](../../../../backend/registry.py#L185-L198)
+[Source](../../../../backend/registry.py#L186-L199)
 
 ## `_run_gc`
 
@@ -104,7 +104,7 @@ def _run_dbe(data: np.ndarray, p: dict[str, Any]) -> tuple[np.ndarray, dict[str,
 def _run_gc(data: np.ndarray, p: dict[str, Any]) -> tuple[np.ndarray, dict[str, Any]]
 ```
 
-[Source](../../../../backend/registry.py#L201-L203)
+[Source](../../../../backend/registry.py#L202-L204)
 
 ## `_run_spcc`
 
@@ -112,7 +112,7 @@ def _run_gc(data: np.ndarray, p: dict[str, Any]) -> tuple[np.ndarray, dict[str, 
 def _run_spcc(data: np.ndarray, p: dict[str, Any]) -> tuple[np.ndarray, dict[str, Any]]
 ```
 
-[Source](../../../../backend/registry.py#L206-L209)
+[Source](../../../../backend/registry.py#L207-L213)
 
 ## `_run_spfc`
 
@@ -120,7 +120,7 @@ def _run_spcc(data: np.ndarray, p: dict[str, Any]) -> tuple[np.ndarray, dict[str
 def _run_spfc(data: np.ndarray, p: dict[str, Any]) -> tuple[np.ndarray, dict[str, Any]]
 ```
 
-[Source](../../../../backend/registry.py#L212-L220)
+[Source](../../../../backend/registry.py#L216-L225)
 
 ## `_run_scnr`
 
@@ -128,7 +128,7 @@ def _run_spfc(data: np.ndarray, p: dict[str, Any]) -> tuple[np.ndarray, dict[str
 def _run_scnr(data: np.ndarray, p: dict[str, Any]) -> tuple[np.ndarray, dict[str, Any]]
 ```
 
-[Source](../../../../backend/registry.py#L223-L226)
+[Source](../../../../backend/registry.py#L228-L231)
 
 ## `_run_nbn`
 
@@ -136,7 +136,7 @@ def _run_scnr(data: np.ndarray, p: dict[str, Any]) -> tuple[np.ndarray, dict[str
 def _run_nbn(data: np.ndarray, p: dict[str, Any]) -> tuple[np.ndarray, dict[str, Any]]
 ```
 
-[Source](../../../../backend/registry.py#L229-L232)
+[Source](../../../../backend/registry.py#L234-L237)
 
 ## `_run_mlt`
 
@@ -144,7 +144,7 @@ def _run_nbn(data: np.ndarray, p: dict[str, Any]) -> tuple[np.ndarray, dict[str,
 def _run_mlt(data: np.ndarray, p: dict[str, Any]) -> tuple[np.ndarray, dict[str, Any]]
 ```
 
-[Source](../../../../backend/registry.py#L235-L236)
+[Source](../../../../backend/registry.py#L240-L241)
 
 ## `_run_dyn_deconv`
 
@@ -152,7 +152,7 @@ def _run_mlt(data: np.ndarray, p: dict[str, Any]) -> tuple[np.ndarray, dict[str,
 def _run_dyn_deconv(data: np.ndarray, p: dict[str, Any]) -> tuple[np.ndarray, dict[str, Any]]
 ```
 
-[Source](../../../../backend/registry.py#L239-L240)
+[Source](../../../../backend/registry.py#L244-L245)
 
 ## `_run_channel_match`
 
@@ -160,7 +160,7 @@ def _run_dyn_deconv(data: np.ndarray, p: dict[str, Any]) -> tuple[np.ndarray, di
 def _run_channel_match(data: np.ndarray, p: dict[str, Any]) -> tuple[np.ndarray, dict[str, Any]]
 ```
 
-[Source](../../../../backend/registry.py#L243-L246)
+[Source](../../../../backend/registry.py#L248-L251)
 
 ## `_run_clone_stamp`
 
@@ -168,7 +168,7 @@ def _run_channel_match(data: np.ndarray, p: dict[str, Any]) -> tuple[np.ndarray,
 def _run_clone_stamp(data: np.ndarray, p: dict[str, Any]) -> tuple[np.ndarray, dict[str, Any]]
 ```
 
-[Source](../../../../backend/registry.py#L249-L251)
+[Source](../../../../backend/registry.py#L254-L256)
 
 ## `_run_pixelmath`
 
@@ -176,7 +176,7 @@ def _run_clone_stamp(data: np.ndarray, p: dict[str, Any]) -> tuple[np.ndarray, d
 def _run_pixelmath(data: np.ndarray, p: dict[str, Any]) -> tuple[np.ndarray, dict[str, Any]]
 ```
 
-[Source](../../../../backend/registry.py#L254-L264)
+[Source](../../../../backend/registry.py#L259-L269)
 
 ## `_run_stf_bake`
 
@@ -184,7 +184,15 @@ def _run_pixelmath(data: np.ndarray, p: dict[str, Any]) -> tuple[np.ndarray, dic
 def _run_stf_bake(data: np.ndarray, p: dict[str, Any]) -> tuple[np.ndarray, dict[str, Any]]
 ```
 
-[Source](../../../../backend/registry.py#L267-L271)
+[Source](../../../../backend/registry.py#L272-L276)
+
+## `_run_ai_onnx_replay`
+
+```python
+def _run_ai_onnx_replay(data: np.ndarray, params: dict[str, Any]) -> tuple[np.ndarray, dict[str, Any]]
+```
+
+[Source](../../../../backend/registry.py#L1356-L1387)
 
 ## `_auto_sync_user_plugins`
 
@@ -192,7 +200,7 @@ def _run_stf_bake(data: np.ndarray, p: dict[str, Any]) -> tuple[np.ndarray, dict
 def _auto_sync_user_plugins() -> None
 ```
 
-[Source](../../../../backend/registry.py#L1358-L1363)
+[Source](../../../../backend/registry.py#L1409-L1414)
 
 ## `get_process`
 
@@ -200,7 +208,7 @@ def _auto_sync_user_plugins() -> None
 def get_process(op_id: str) -> ProcessSpec
 ```
 
-[Source](../../../../backend/registry.py#L1366-L1372)
+[Source](../../../../backend/registry.py#L1417-L1423)
 
 ## `list_catalog`
 
@@ -210,7 +218,7 @@ def list_catalog() -> list[dict[str, Any]]
 
 > Return deduplicated list of registered ProcessSpecs (including hot-reloaded ~/.astrolab/plugins).
 
-[Source](../../../../backend/registry.py#L1375-L1378) · [Call site in test_v115.py](../../../../backend/tests/test_v115.py#L97) · [Call site in test_v3.py](../../../../backend/tests/test_v3.py#L74) · [Call site in test_v45.py](../../../../backend/tests/test_v45.py#L139)
+[Source](../../../../backend/registry.py#L1426-L1429) · [Call site in test_v115.py](../../../../backend/tests/test_v115.py#L97) · [Call site in test_v3.py](../../../../backend/tests/test_v3.py#L74) · [Call site in test_v45.py](../../../../backend/tests/test_v45.py#L139)
 
 ## `run_registered_process`
 
@@ -220,4 +228,4 @@ def run_registered_process( op_id: str, data: np.ndarray, raw_params: dict[str, 
 
 > Validate/coerce parameters against ProcessSpec and execute.
 
-[Source](../../../../backend/registry.py#L1381-L1403) · [Call site in test_v115.py](../../../../backend/tests/test_v115.py#L102) · [Call site in test_v3.py](../../../../backend/tests/test_v3.py#L93) · [Call site in test_v55.py](../../../../backend/tests/test_v55.py#L103)
+[Source](../../../../backend/registry.py#L1432-L1455) · [Call site in test_v115.py](../../../../backend/tests/test_v115.py#L102) · [Call site in test_v3.py](../../../../backend/tests/test_v3.py#L93) · [Call site in test_v55.py](../../../../backend/tests/test_v55.py#L103)

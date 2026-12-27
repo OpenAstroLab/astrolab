@@ -30,7 +30,7 @@ def integrate_frames_streaming( sources: Sequence[np.ndarray | Path | str] | Cal
 
 > Execute row-strip streaming integration across arbitrary frame counts with bounded Peak RSS.
 
-[Source](../../../../../backend/engine/wbpp_streaming.py#L65-L170) · [Call site in test_v110.py](../../../../../backend/tests/test_v110.py#L47)
+[Source](../../../../../backend/engine/wbpp_streaming.py#L65-L176) · [Call site in test_openastroai_plugin.py](../../../../../backend/tests/test_openastroai_plugin.py#L1732) · [Call site in test_v110.py](../../../../../backend/tests/test_v110.py#L47)
 
 ## `integrate_frames_streaming.open_frame`
 
@@ -38,7 +38,7 @@ def integrate_frames_streaming( sources: Sequence[np.ndarray | Path | str] | Cal
 def open_frame(source: np.ndarray | str | Path) -> np.ndarray
 ```
 
-[Source](../../../../../backend/engine/wbpp_streaming.py#L95-L96)
+[Source](../../../../../backend/engine/wbpp_streaming.py#L101-L102)
 
 ## `integrate_frames_streaming.fetch_strip`
 
@@ -46,7 +46,7 @@ def open_frame(source: np.ndarray | str | Path) -> np.ndarray
 def fetch_strip(y0: int, y1: int) -> list[np.ndarray]
 ```
 
-[Source](../../../../../backend/engine/wbpp_streaming.py#L104-L111)
+[Source](../../../../../backend/engine/wbpp_streaming.py#L110-L117)
 
 ## `benchmark_300frame_60mp_streaming`
 
@@ -60,7 +60,7 @@ def benchmark_300frame_60mp_streaming( n_frames: int = 300, height: int = 6336, 
 >     OS `mmap` page-ins across all `6336 x 9504` pixels x `300` frames (`1.80e10` pixel samples!)
 >     without writing 720 GB of temporary SSD files during CI/unit tests.
 
-[Source](../../../../../backend/engine/wbpp_streaming.py#L173-L236) · [Call site in test_v110.py](../../../../../backend/tests/test_v110.py#L64)
+[Source](../../../../../backend/engine/wbpp_streaming.py#L179-L242) · [Call site in test_v110.py](../../../../../backend/tests/test_v110.py#L64)
 
 ## `benchmark_300frame_60mp_streaming._strip_provider`
 
@@ -68,4 +68,4 @@ def benchmark_300frame_60mp_streaming( n_frames: int = 300, height: int = 6336, 
 def _strip_provider(y0: int, y1: int) -> list[np.ndarray]
 ```
 
-[Source](../../../../../backend/engine/wbpp_streaming.py#L212-L214)
+[Source](../../../../../backend/engine/wbpp_streaming.py#L218-L220)

@@ -817,10 +817,14 @@ export const api = {
       body: JSON.stringify(payload),
     }),
 
+  aiBlindTestDelete: (sessionId) =>
+    requestJSON(`/api/ai/blindtest/${encodeURIComponent(sessionId)}`, { method: "DELETE" }),
+
   aiBlindTestImageUrl: (sessionId, view, params = {}) => {
     const q = new URLSearchParams({
       stretch: params.stretch || "shared_stf",
       diff_gain: String(params.diff_gain ?? 8),
+      diff_mode: params.diff_mode || "luminance",
       max_dim: String(params.max_dim ?? 1600),
       t: String(params.t ?? Date.now()),
     });

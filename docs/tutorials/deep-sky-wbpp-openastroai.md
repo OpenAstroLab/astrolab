@@ -1,8 +1,8 @@
-# 教程 1：深空天体 WBPP 3.0 校准叠加 + OpenAstroAI v2.1.0 全链路后期
+# 教程 1：深空天体 WBPP 3.0 校准叠加 + OpenAstroAI (v3.0/v2.1) 全链路后期
 
 [返回教程中心](README.md) · [文档总览](../Documentation.md) · [CLI 示例](../examples/README.md) · [源码函数索引](../reference/README.md)
 
-本教程演示如何把一组深空多夜原始帧（亮场 / 暗场 / 偏置 / 平场），通过 **WBPP 3.0 线性叠加**、**OpenAstroAI `v2.1.0` 本地 ONNX/CoreML 推理** 与 **匹配模式星点分离/回融**，输出 16/32-bit 成片。
+本教程演示如何把一组深空多夜原始帧（亮场 / 暗场 / 偏置 / 平场），通过 **WBPP 3.0 线性叠加**、**OpenAstroAI (`v3.0.0` + `v2.1.0` 精选矩阵) 本地 ONNX/CoreML 推理** 与 **匹配模式星点分离/回融**，输出 16/32-bit 成片。
 
 ---
 
@@ -46,22 +46,22 @@
 
 ---
 
-## 第三步：下载并校验 OpenAstroAI `v2.1.0` 本地权重
+## 第三步：下载并校验 OpenAstroAI（`v3.0.0` + `v2.1.0` 精选矩阵）本地权重
 
-AstroLab 内置对 [OpenAstroAI v2.1.0](https://github.com/OpenAstroLab/OpenAstroAI/releases/tag/v2.1.0) 五个 FP32 ONNX 权重（Mono + RGB + 空变 PSF 反卷积）的宿主支持，首次使用前一次性按需拉取并完成 SHA-256 校验：
+AstroLab 内置对 [OpenAstroAI Releases](https://github.com/OpenAstroLab/OpenAstroAI/releases) 五个绑定 FP32 ONNX 权重（`StarSep Mono` 与 `Deconv RGB+PSF` 使用 `v3.0.0`，`Denoise` 刻意保留双控测光保真的 `v2.1.0`，`StarSep RGB` 与 `Deconv Mono+PSF` 使用 `v2.1.0`）的宿主支持，首次使用前一次性按需拉取并完成 SHA-256 校验：
 
 ```sh
 ./astrolab ai-models download --all-openastroai
 ./astrolab ai-models status
 ```
 
-| 模型 ID | Profile | 默认分块 / 重叠 / Guard | `--rgb-mode` | 默认 `--cond` | 用途与护栏 |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| `openastroai_deconv_rgb_v2` | `openastroai_deconv_rgb` | `640 / 256 / 96` | `linked` | `[1.0, 0.85, 0.65]` | **彩色推荐**：自动估计 2D PSF 场（`psf_map`），低 SNR / 预拉伸自动衰减防亮斑 |
-| `openastroai_deconv_v1` | `openastroai_deconv` | `640 / 256 / 96` | `linked` | `[1.0, 0.85, 0.65]` | 单通道/窄带空变 PSF 反卷积 |
-| `openastroai_denoise_v1` | `openastroai_denoise` | `512 / 32 / 0` | `linked` | `[1.0, 0.65]` | Asinh 域测光一致性导向降噪，保留弱星与尘埃细丝 |
-| `openastroai_starsep_rgb_v2` | `openastroai_starsep_rgb` | `512 / 96 / 0` | `linked` | — | **彩色推荐**：原生 3 通道保色去星与底噪夹紧 |
-| `openastroai_starsep_v1` | `openastroai_starsep` | `512 / 96 / 0` | `independent` | — | 单通道/窄带 SHO 去星与连续谱填补 |
+| 模型 ID | Profile | 绑定版本 | 默认分块 / 重叠 / Guard | `--rgb-mode` | 默认 `--cond` | 用途与护栏 |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| `openastroai_deconv_rgb_v2` | `openastroai_deconv_rgb` | `v3.0.0` | `640 / 256 / 96` | `linked` | `[1.0, 0.85, 0.65]` | **彩色推荐**：自动估计 2D PSF 场（`psf_map`）、Correct-Only 强彗差适配与 `co_gate` 防误触发护栏 |
+| `openastroai_deconv_v1` | `openastroai_deconv` | `v2.1.0` | `640 / 256 / 96` | `linked` | `[1.0, 0.85, 0.65]` | 单通道/窄带空变 PSF 反卷积 |
+| `openastroai_denoise_v1` | `openastroai_denoise` | `v2.1.0` | `512 / 32 / 0` | `linked` | `[1.0, 0.65]` | 双控 Asinh 域测光一致性导向降噪，保留弱星与尘埃细丝 |
+| `openastroai_starsep_rgb_v2` | `openastroai_starsep_rgb` | `v2.1.0` | `512 / 96 / 0` | `linked` | — | **彩色推荐**：原生 3 通道保色去星与底噪夹紧 |
+| `openastroai_starsep_v1` | `openastroai_starsep` | `v3.0.0` | `512 / 96 / 0` | `independent` | — | 单通道/窄带 SHO 512 多尺度去星与连续谱填补 |
 
 > 若本地权重与内置 manifest（清单）SHA-256 不一致，Web UI 会在模型名称旁标注 **`[旧版本/需更新]`**，推理结果也会返回过期告警（`weight_outdated=True` / CLI `[WARN]`），重新执行 `download --all-openastroai` 即可覆盖更新。
 

@@ -7,6 +7,7 @@ share a single source of truth.
 
 from __future__ import annotations
 
+from collections.abc import Mapping
 from dataclasses import dataclass, field
 from typing import Any, Callable
 
@@ -206,13 +207,17 @@ def _run_gc(data: np.ndarray, p: dict[str, Any]) -> tuple[np.ndarray, dict[str, 
 def _run_spcc(data: np.ndarray, p: dict[str, Any]) -> tuple[np.ndarray, dict[str, Any]]:
     if data.ndim == 2:
         return data.copy(), {"skipped": "单色图像跳过 SPCC"}
-    return spcc_calibrate(data, **p)
+    q = dict(p)
+    if "header" in q and not isinstance(q["header"], Mapping):
+        q["header"] = None
+    return spcc_calibrate(data, **q)
 
 
 def _run_spfc(data: np.ndarray, p: dict[str, Any]) -> tuple[np.ndarray, dict[str, Any]]:
+    hdr = p.get("header")
     return spfc_calibrate(
         data,
-        header=p.get("header"),
+        header=hdr if isinstance(hdr, Mapping) else None,
         white_ref=str(p.get("white_ref", "G2V")),
         sensor_profile=str(p.get("sensor_profile", "generic_osc")),
         bg_upper_limit=float(p.get("bg_upper_limit", 0.25)),
@@ -1348,7 +1353,53 @@ PROCESS_SPECS: list[ProcessSpec] = [
     ),
 ]
 
-PROCESS_REGISTRY: dict[str, ProcessSpec] = {}
+def _run_ai_onnx_replay(data: np.ndarray, params: dict[str, Any]) -> tuple[np.ndarray, dict[str, Any]]:
+    from backend.engine.ai_onnx import run_ai_task
+
+    fallback_used = bool(params.get("fallback_used", False))
+    recorded_engine = str(params.get("engine") or "").strip().lower() or None
+    if recorded_engine in ("builtin_bxt_lite", "builtin_tiled"):
+        fallback_used = True
+    req_engine = None if fallback_used else recorded_engine
+
+    return run_ai_task(
+        data,
+        task=str(params.get("task", "starless")),
+        model_name="builtin" if fallback_used else str(params.get("model_name", "builtin")),
+        tile_size=int(params["tile_size"]) if params.get("tile_size") is not None else None,
+        overlap=int(params["overlap"]) if params.get("overlap") is not None else None,
+        blend_amount=float(params.get("blend_amount", 1.0)),
+        prefer_coreml=bool(params.get("prefer_coreml", True)),
+        pre_stretch=bool(params.get("pre_stretch", False)),
+        profile=params.get("profile"),
+        target_bg=float(params.get("target_bg", 0.22)),
+        cond_vec=params.get("cond_vec"),
+        guard_margin=int(params["guard_margin"]) if params.get("guard_margin") is not None else None,
+        auto_linear_norm=params.get("auto_linear_norm"),
+        rgb_mode=params.get("rgb_mode"),
+        domain_mode=params.get("domain_mode"),
+        force_fallback=fallback_used,
+        expected_sha256=None if fallback_used else params.get("model_sha256"),
+        required_engine=req_engine,
+        pinned_replay=bool(params.get("pinned_replay", False)),
+        resolved_model_path=None if fallback_used else params.get("resolved_model_path"),
+        two_stage_residual=params.get("two_stage_residual"),
+    )
+
+
+_AI_ONNX_SPEC = ProcessSpec(
+    id="ai_onnx",
+    name="AI 分块推理 (ONNX/CoreML)",
+    category="复原与降噪",
+    stage="linear",
+    tag="AI",
+    tip="本地 ONNX Runtime / CoreML 分块滑窗 AI 推理（可重放历史与配方步骤）。",
+    custom_ui=True,
+    params=[],
+    fn=_run_ai_onnx_replay,
+)
+
+PROCESS_REGISTRY: dict[str, ProcessSpec] = {"ai_onnx": _AI_ONNX_SPEC}
 for _spec in PROCESS_SPECS:
     PROCESS_REGISTRY[_spec.id] = _spec
     for _alias in _spec.aliases:
@@ -1393,8 +1444,9 @@ def run_registered_process(
                 clean_params[pspec.name] = pspec.coerce(incoming[pspec.name])
             else:
                 clean_params[pspec.name] = pspec.default
-        # Preserve special extra args like dbe samples or roi if passed
-        for extra_k in ("samples", "roi", "bg_roi"):
+        # Preserve special extra args like dbe samples, roi, or (for SPCC/SPFC only) WCS calibration header (R13-P1-01)
+        extra_keys = ("samples", "roi", "bg_roi", "header") if spec.id in ("spcc", "spfc") else ("samples", "roi", "bg_roi")
+        for extra_k in extra_keys:
             if extra_k in incoming and extra_k not in clean_params:
                 clean_params[extra_k] = incoming[extra_k]
     else:

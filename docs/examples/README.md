@@ -141,7 +141,7 @@ CanonBandingReduction / CMOS 传感器条纹降噪。
 
 ### `ai-run`
 
-本地 ONNX Runtime / CoreML 分块滑窗 AI 推理（支持 OpenAstroAI `v2.1.0` 的 `denoise`、`starsep`、`starsep_rgb`、`deconv`、`deconv_rgb` 预设、linked RGB 归一化、`--rgb-mode` / `--domain-mode`、自动 2D `psf_map`、SHA-256 过期校验，以及 `--stars-out` 与 `--stars-mode {additive,screen}` 星点层导出）。省略 `--tile` / `--overlap` 时自动沿用 Profile 推荐分块配置。
+本地 ONNX Runtime / CoreML 分块滑窗 AI 推理（支持 OpenAstroAI `v3.0.0` + `v2.1.0` 精选矩阵的 `denoise`、`starsep`、`starsep_rgb`、`deconv`、`deconv_rgb` 预设、linked RGB 归一化、`--rgb-mode` / `--domain-mode`、自动 2D `psf_map`、SHA-256 过期校验，以及 `--stars-out` 与 `--stars-mode {additive,screen}` 星点层导出）。省略 `--tile` / `--overlap` 时自动沿用 Profile 推荐分块配置。
 
 ```sh
 ./astrolab ai-run input.fits --profile openastroai_denoise --cond 1.0 0.65 -o work/denoised.fits
@@ -151,7 +151,7 @@ CanonBandingReduction / CMOS 传感器条纹降噪。
 
 ### `ai-models`
 
-查看、下载并 SHA-256 校验 OpenAstroAI `v2.1.0`（Mono + RGB 共 5 个模型）与预置 ONNX 模型。
+查看、下载并 SHA-256 校验 OpenAstroAI 精选矩阵（`v3.0.0` StarSep Mono & Deconv RGB + `v2.1.0` Denoise / StarSep RGB / Deconv Mono 共 5 个模型）与预置 ONNX 模型。
 
 ```sh
 ./astrolab ai-models list

@@ -581,11 +581,14 @@ def measure_psf_moffat(data: np.ndarray, max_stars: int = 20) -> dict[str, Any]:
     """Measure field-wide 2D elliptical Moffat PSF (FWHM, beta, tilt between center and corners)."""
     from backend.engine.preprocess import detect_stars
 
-    lum = (
-        data.astype(np.float32, copy=False)
-        if data.ndim == 2
-        else (0.2126 * data[..., 0] + 0.7152 * data[..., 1] + 0.0722 * data[..., 2]).astype(np.float32)
-    )
+    if data.ndim == 2:
+        lum = data.astype(np.float32, copy=False)
+    elif data.shape[2] == 1:
+        lum = data[..., 0].astype(np.float32, copy=False)
+    elif data.shape[2] == 2:
+        lum = (0.5 * (data[..., 0] + data[..., 1])).astype(np.float32)
+    else:
+        lum = (0.2126 * data[..., 0] + 0.7152 * data[..., 1] + 0.0722 * data[..., 2]).astype(np.float32)
     h, w = lum.shape
     stars = detect_stars(lum, threshold_sigma=5.5, max_stars=max(40, max_stars * 2))
     fits_list: list[dict[str, float]] = []
@@ -797,6 +800,14 @@ def noise_evaluation(data: np.ndarray) -> dict[str, Any]:
         sig_l = _plane_sigma(work)
         sig_rgb = [round(sig_l, 6)]
         lum = work
+    elif work.shape[2] == 1:
+        lum = work[..., 0]
+        sig_l = _plane_sigma(lum)
+        sig_rgb = [round(sig_l, 6)]
+    elif work.shape[2] == 2:
+        lum = (0.5 * (work[..., 0] + work[..., 1])).astype(np.float32)
+        sig_l = _plane_sigma(lum)
+        sig_rgb = [round(_plane_sigma(work[..., c]), 6) for c in range(2)]
     else:
         lum = (0.2126 * work[..., 0] + 0.7152 * work[..., 1] + 0.0722 * work[..., 2]).astype(np.float32)
         sig_l = _plane_sigma(lum)

@@ -8,7 +8,7 @@
 def is_cancelled(self) -> bool
 ```
 
-[Source](../../../../../backend/engine/jobs.py#L32-L33)
+[Source](../../../../../backend/engine/jobs.py#L33-L34)
 
 ## `JobContext.check`
 
@@ -18,7 +18,17 @@ def check(self) -> None
 
 > Raise JobCancelledError immediately if cancellation was requested.
 
-[Source](../../../../../backend/engine/jobs.py#L35-L38)
+[Source](../../../../../backend/engine/jobs.py#L36-L39)
+
+## `JobContext.begin_commit`
+
+```python
+def begin_commit(self) -> None
+```
+
+> Atomically verify non-cancellation and latch commit phase so cancel() cannot contradict a committed write.
+
+[Source](../../../../../backend/engine/jobs.py#L41-L46)
 
 ## `JobContext.report`
 
@@ -28,7 +38,7 @@ def report(self, progress: float, stage: str, detail: str = "") -> None
 
 > Check cancellation and push a stage progress event (0.0 .. 1.0).
 
-[Source](../../../../../backend/engine/jobs.py#L40-L43)
+[Source](../../../../../backend/engine/jobs.py#L48-L51)
 
 ## `get_current_job_context`
 
@@ -38,7 +48,7 @@ def get_current_job_context() -> JobContext | None
 
 > Return active JobContext if running inside a managed background job thread.
 
-[Source](../../../../../backend/engine/jobs.py#L46-L48)
+[Source](../../../../../backend/engine/jobs.py#L54-L56)
 
 ## `check_cancel`
 
@@ -48,7 +58,7 @@ def check_cancel() -> None
 
 > Cooperative cancellation checkpoint usable anywhere in backend/engine.
 
-[Source](../../../../../backend/engine/jobs.py#L51-L55)
+[Source](../../../../../backend/engine/jobs.py#L59-L63)
 
 ## `report_job_progress`
 
@@ -58,7 +68,7 @@ def report_job_progress(progress: float, stage: str, detail: str = "") -> None
 
 > Push progress stage if inside a background job; also checks cancellation.
 
-[Source](../../../../../backend/engine/jobs.py#L58-L62)
+[Source](../../../../../backend/engine/jobs.py#L66-L70)
 
 ## `JobRecord.elapsed_ms`
 
@@ -66,7 +76,7 @@ def report_job_progress(progress: float, stage: str, detail: str = "") -> None
 def elapsed_ms(self) -> int
 ```
 
-[Source](../../../../../backend/engine/jobs.py#L90-L93)
+[Source](../../../../../backend/engine/jobs.py#L99-L102)
 
 ## `JobRecord.snapshot`
 
@@ -74,7 +84,7 @@ def elapsed_ms(self) -> int
 def snapshot(self) -> dict[str, Any]
 ```
 
-[Source](../../../../../backend/engine/jobs.py#L95-L115)
+[Source](../../../../../backend/engine/jobs.py#L104-L124)
 
 ## `JobManager.__init__`
 
@@ -82,7 +92,7 @@ def snapshot(self) -> dict[str, Any]
 def __init__(self, max_workers: int = 4) -> None
 ```
 
-[Source](../../../../../backend/engine/jobs.py#L123-L131)
+[Source](../../../../../backend/engine/jobs.py#L132-L140)
 
 ## `JobManager.active_worker_count`
 
@@ -90,7 +100,7 @@ def __init__(self, max_workers: int = 4) -> None
 def active_worker_count(self) -> int
 ```
 
-[Source](../../../../../backend/engine/jobs.py#L133-L135) · [Call site in test_v90.py](../../../../../backend/tests/test_v90.py#L208)
+[Source](../../../../../backend/engine/jobs.py#L142-L144) · [Call site in test_v90.py](../../../../../backend/tests/test_v90.py#L208)
 
 ## `JobManager._emit_event`
 
@@ -98,7 +108,7 @@ def active_worker_count(self) -> int
 def _emit_event(self, rec: JobRecord, event_type: str) -> None
 ```
 
-[Source](../../../../../backend/engine/jobs.py#L137-L142)
+[Source](../../../../../backend/engine/jobs.py#L146-L151)
 
 ## `JobManager._record_stage`
 
@@ -106,7 +116,7 @@ def _emit_event(self, rec: JobRecord, event_type: str) -> None
 def _record_stage(self, rec: JobRecord, progress: float, stage: str, detail: str = "") -> None
 ```
 
-[Source](../../../../../backend/engine/jobs.py#L144-L156)
+[Source](../../../../../backend/engine/jobs.py#L153-L165)
 
 ## `JobManager.submit`
 
@@ -114,7 +124,7 @@ def _record_stage(self, rec: JobRecord, progress: float, stage: str, detail: str
 def submit( self, kind: str, title: str, fn: Callable[[JobContext], dict[str, Any]], doc_id: str | None = None, ) -> JobRecord
 ```
 
-[Source](../../../../../backend/engine/jobs.py#L158-L248)
+[Source](../../../../../backend/engine/jobs.py#L167-L270) · [Call site in test_ai_blindtest.py](../../../../../backend/tests/test_ai_blindtest.py#L632) · [Call site in test_openastroai_plugin.py](../../../../../backend/tests/test_openastroai_plugin.py#L703)
 
 ## `JobManager.submit._worker`
 
@@ -122,7 +132,15 @@ def submit( self, kind: str, title: str, fn: Callable[[JobContext], dict[str, An
 def _worker() -> None
 ```
 
-[Source](../../../../../backend/engine/jobs.py#L181-L245)
+[Source](../../../../../backend/engine/jobs.py#L190-L267)
+
+## `JobManager.submit._worker._begin_commit`
+
+```python
+def _begin_commit() -> None
+```
+
+[Source](../../../../../backend/engine/jobs.py#L207-L211)
 
 ## `JobManager.get`
 
@@ -130,7 +148,7 @@ def _worker() -> None
 def get(self, job_id: str) -> JobRecord
 ```
 
-[Source](../../../../../backend/engine/jobs.py#L250-L255) · [Call site in process_registry_demo.py](../../../../../examples/process_registry_demo.py#L41) · [Call site in test_all.py](../../../../../backend/tests/test_all.py#L210) · [Call site in test_dehaze.py](../../../../../backend/tests/test_dehaze.py#L74)
+[Source](../../../../../backend/engine/jobs.py#L272-L277) · [Call site in process_registry_demo.py](../../../../../examples/process_registry_demo.py#L41) · [Call site in test_ai_blindtest.py](../../../../../backend/tests/test_ai_blindtest.py#L53) · [Call site in test_all.py](../../../../../backend/tests/test_all.py#L210)
 
 ## `JobManager.list_jobs`
 
@@ -138,7 +156,7 @@ def get(self, job_id: str) -> JobRecord
 def list_jobs(self, limit: int = 20) -> list[dict[str, Any]]
 ```
 
-[Source](../../../../../backend/engine/jobs.py#L257-L261)
+[Source](../../../../../backend/engine/jobs.py#L279-L283)
 
 ## `JobManager.cancel`
 
@@ -146,7 +164,7 @@ def list_jobs(self, limit: int = 20) -> list[dict[str, Any]]
 def cancel(self, job_id: str, wait_timeout_s: float = 1.4) -> dict[str, Any]
 ```
 
-[Source](../../../../../backend/engine/jobs.py#L263-L288)
+[Source](../../../../../backend/engine/jobs.py#L285-L318)
 
 ## `JobManager.get_artifact`
 
@@ -154,7 +172,7 @@ def cancel(self, job_id: str, wait_timeout_s: float = 1.4) -> dict[str, Any]
 def get_artifact(self, job_id: str) -> tuple[bytes, str, str]
 ```
 
-[Source](../../../../../backend/engine/jobs.py#L290-L298)
+[Source](../../../../../backend/engine/jobs.py#L320-L328)
 
 ## `JobManager.stream_sse`
 
@@ -164,4 +182,4 @@ async def stream_sse(self, job_id: str) -> AsyncIterator[str]
 
 > Yield Server-Sent Events (SSE) frames from event index 0 through terminal state.
 
-[Source](../../../../../backend/engine/jobs.py#L300-L320)
+[Source](../../../../../backend/engine/jobs.py#L330-L350)

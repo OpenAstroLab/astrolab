@@ -255,10 +255,15 @@ export class WebGL2PyramidRenderer {
     return tex;
   }
 
+  _maskCacheKey(doc, version) {
+    if (version !== "current" || !doc || !doc.has_active_mask) return "0";
+    return `${doc.mask_revision ?? 0}:${doc.mask_doc_id ?? ""}:${doc.mask_doc_revision ?? 0}`;
+  }
+
   async ensureVersionBase(doc, version = "current") {
     if (!this.available || !doc) return false;
-    const rev = doc.revision || 1;
-    const mRev = version === "current" && doc.has_active_mask ? (doc.mask_revision || 1) : 0;
+    const rev = doc.revision ?? 0;
+    const mRev = this._maskCacheKey(doc, version);
     const baseKey = `${doc.id}:${rev}:${mRev}:${version}`;
     if (this.baseCache.has(baseKey)) {
       return true;
@@ -305,8 +310,8 @@ export class WebGL2PyramidRenderer {
 
   hasReadyBase(doc, version = "current") {
     if (!this.available || !doc) return false;
-    const rev = doc.revision || 1;
-    const mRev = version === "current" && doc.has_active_mask ? (doc.mask_revision || 1) : 0;
+    const rev = doc.revision ?? 0;
+    const mRev = this._maskCacheKey(doc, version);
     return this.baseCache.has(`${doc.id}:${rev}:${mRev}:${version}`);
   }
 
@@ -325,8 +330,8 @@ export class WebGL2PyramidRenderer {
   }
 
   _requestTile(doc, version, level, tx, ty) {
-    const rev = doc.revision || 1;
-    const mRev = version === "current" && doc.has_active_mask ? (doc.mask_revision || 1) : 0;
+    const rev = doc.revision ?? 0;
+    const mRev = this._maskCacheKey(doc, version);
     const key = `${doc.id}:${rev}:${mRev}:${version}:${level}:${tx}:${ty}`;
     if (this.tileCache.has(key) || this.inflightTiles.has(key)) return;
     this.inflightTiles.add(key);
@@ -379,8 +384,8 @@ export class WebGL2PyramidRenderer {
   _drawVersionPass(doc, version, offsetX, offsetY, scale, clipBoxCss, stfOverride = null, showMask = false) {
     const gl = this.gl;
     const u = this.uniforms;
-    const rev = doc.revision || 1;
-    const mRev = version === "current" && doc.has_active_mask ? (doc.mask_revision || 1) : 0;
+    const rev = doc.revision ?? 0;
+    const mRev = this._maskCacheKey(doc, version);
     const baseKey = `${doc.id}:${rev}:${mRev}:${version}`;
     const baseEntry = this.baseCache.get(baseKey);
     if (!baseEntry) return false;

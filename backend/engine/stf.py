@@ -84,6 +84,10 @@ def compute_auto_stf(
         shadows = shadows * 3
         midtones = midtones * 3
         highlights = highlights * 3
+    elif len(channels) == 2:
+        shadows.append(0.0)
+        midtones.append(0.5)
+        highlights.append(1.0)
 
     return {"shadows": shadows, "midtones": midtones, "highlights": highlights}
 
@@ -141,6 +145,8 @@ def compute_invertible_prestretch_params(
 
     if len(channels) == 1:
         midtones = midtones * 3
+    elif len(channels) == 2:
+        midtones.append(0.5)
 
     return {
         "shadows": [0.0, 0.0, 0.0],
@@ -188,6 +194,11 @@ def compute_histogram(
 
     if work.ndim == 2:
         items = [("L", work)]
+    elif work.shape[2] == 1:
+        items = [("L", work[..., 0])]
+    elif work.shape[2] == 2:
+        lum = (0.5 * (work[..., 0] + work[..., 1])).astype(np.float32)
+        items = [("R", work[..., 0]), ("G", work[..., 1]), ("L", lum)]
     else:
         lum = (0.2126 * work[..., 0] + 0.7152 * work[..., 1] + 0.0722 * work[..., 2]).astype(
             np.float32
@@ -238,8 +249,13 @@ def render_preview_png(
 
     if work.ndim == 2:
         rgb = np.repeat(work[..., np.newaxis], 3, axis=2)
+    elif work.shape[2] == 1:
+        rgb = np.repeat(work, 3, axis=2)
+    elif work.shape[2] == 2:
+        rgb = np.zeros((work.shape[0], work.shape[1], 3), dtype=np.float32)
+        rgb[..., :2] = work
     else:
-        rgb = work
+        rgb = work[..., :3]
 
     if show_mask_overlay and mask_work is not None:
         # Highlight protected areas (where 1 - mask is high) in translucent crimson

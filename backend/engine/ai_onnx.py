@@ -5,6 +5,7 @@ from __future__ import annotations
 from collections import OrderedDict
 import hashlib
 import json
+import math
 import re
 import threading
 import time
@@ -62,6 +63,7 @@ AI_MODEL_PROFILES: dict[str, dict[str, Any]] = {
         "overlap": 32,
         "pre_stretch": True,
         "target_bg": 0.20,
+        "default_filename": "graxpert_denoise_v3.0.2.onnx",
     },
     "graxpert_bg": {
         "label": "GraXpert AI Background 去光害",
@@ -70,6 +72,7 @@ AI_MODEL_PROFILES: dict[str, dict[str, Any]] = {
         "overlap": 32,
         "pre_stretch": False,
         "target_bg": 0.20,
+        "default_filename": "graxpert_bg_v1.0.1.onnx",
     },
     "cosmic_clarity_denoise": {
         "label": "Seti Astro CosmicClarity Denoise 降噪",
@@ -78,6 +81,7 @@ AI_MODEL_PROFILES: dict[str, dict[str, Any]] = {
         "overlap": 48,
         "pre_stretch": True,
         "target_bg": 0.21,
+        "default_filename": "cosmic_clarity_denoise.onnx",
     },
     "cosmic_clarity_sharpen": {
         "label": "Seti Astro CosmicClarity Sharpen 锐化",
@@ -86,6 +90,7 @@ AI_MODEL_PROFILES: dict[str, dict[str, Any]] = {
         "overlap": 48,
         "pre_stretch": True,
         "target_bg": 0.21,
+        "default_filename": "cosmic_clarity_sharpen.onnx",
     },
     "cosmic_clarity_starless": {
         "label": "Seti Astro CosmicClarity StarRemoval 去星",
@@ -94,6 +99,7 @@ AI_MODEL_PROFILES: dict[str, dict[str, Any]] = {
         "overlap": 48,
         "pre_stretch": True,
         "target_bg": 0.22,
+        "default_filename": "cosmic_clarity_starless.onnx",
     },
     "two_stage_starless": {
         "label": "Two-Stage Residual Starless 两阶段残差去星",
@@ -108,6 +114,7 @@ AI_MODEL_PROFILES: dict[str, dict[str, Any]] = {
         "label": "OpenAstroAI Denoise v2.1 (测光保真降噪)",
         "task": "denoise",
         "tile_size": 512,
+        "tile_multiple": 16,
         "overlap": 32,
         "guard_margin": 0,
         "pre_stretch": False,
@@ -127,6 +134,7 @@ AI_MODEL_PROFILES: dict[str, dict[str, Any]] = {
         "label": "OpenAstroAI StarSep Mono v3.0 (窄带/单通道 512 多尺度去星)",
         "task": "starless",
         "tile_size": 512,
+        "tile_multiple": 16,
         "overlap": 96,
         "guard_margin": 0,
         "pre_stretch": False,
@@ -143,6 +151,7 @@ AI_MODEL_PROFILES: dict[str, dict[str, Any]] = {
         "label": "OpenAstroAI StarSep RGB v2.1 (推荐·彩色测光保色去星)",
         "task": "starless",
         "tile_size": 512,
+        "tile_multiple": 16,
         "overlap": 96,
         "guard_margin": 0,
         "pre_stretch": False,
@@ -159,6 +168,7 @@ AI_MODEL_PROFILES: dict[str, dict[str, Any]] = {
         "label": "OpenAstroAI Deconv Mono+PSF v2.1 (空变PSF彗差反卷积)",
         "task": "deconv",
         "tile_size": 640,
+        "tile_multiple": 16,
         "overlap": 256,
         "guard_margin": 96,
         "pre_stretch": False,
@@ -179,6 +189,7 @@ AI_MODEL_PROFILES: dict[str, dict[str, Any]] = {
         "label": "OpenAstroAI Deconv RGB+PSF v3.0 (推荐·彩色空变PSF + 强彗差校正)",
         "task": "deconv",
         "tile_size": 640,
+        "tile_multiple": 16,
         "overlap": 256,
         "guard_margin": 96,
         "pre_stretch": False,
@@ -198,13 +209,16 @@ AI_MODEL_PROFILES: dict[str, dict[str, Any]] = {
 }
 
 EXTERNAL_AI_MANIFESTS: dict[str, dict[str, Any]] = {}
+_BUILTIN_AI_PROFILE_IDS: frozenset[str] = frozenset(AI_MODEL_PROFILES.keys())
 
 
 def register_external_ai_manifest(spec: dict[str, Any], base_dir: Path | None = None) -> dict[str, Any]:
-    """Register an external *.astrolab_ai.json model manifest into AI_MODEL_PROFILES."""
+    """Register an external *.astrolab_ai.json model manifest into AI_MODEL_PROFILES (built-in IDs are reserved)."""
     mid = re.sub(r"[^A-Za-z0-9._-]+", "_", str(spec.get("id", "")).strip())
     if not mid:
         raise ValueError("External AI manifest missing 'id'")
+    if mid in _BUILTIN_AI_PROFILE_IDS:
+        raise ValueError(f"外部 AI 清单禁止覆盖内置保留预设 ID: {mid}")
     onnx_rel = str(spec.get("onnx_file", "")).strip()
     if not onnx_rel:
         raise ValueError("External AI manifest missing 'onnx_file'")
@@ -274,8 +288,8 @@ def _pb_str(field_no: int, text: str) -> bytes:
     return _pb_bytes(field_no, text.encode("utf-8"))
 
 
-def build_minimal_onnx_test_model(channels: int = 3) -> bytes:
-    """Build a valid ONNX IR v7 / opset 13 Identity graph purely in Python."""
+def build_minimal_onnx_test_model(channels: int = 3, op_type: str = "Identity") -> bytes:
+    """Build a valid ONNX IR v7 / opset 13 single-op graph purely in Python."""
     def _dim_param(name: str) -> bytes:
         return _pb_str(2, name)
 
@@ -292,10 +306,10 @@ def build_minimal_onnx_test_model(channels: int = 3) -> bytes:
     type_proto = _pb_bytes(1, tensor_t)
     val_in = _pb_str(1, "input") + _pb_bytes(2, type_proto)
     val_out = _pb_str(1, "output") + _pb_bytes(2, type_proto)
-    node = _pb_str(1, "input") + _pb_str(2, "output") + _pb_str(4, "Identity")
+    node = _pb_str(1, "input") + _pb_str(2, "output") + _pb_str(4, op_type)
     graph = (
         _pb_bytes(1, node)
-        + _pb_str(2, "astrolab_identity")
+        + _pb_str(2, f"astrolab_{op_type.lower()}")
         + _pb_bytes(11, val_in)
         + _pb_bytes(12, val_out)
     )
@@ -797,6 +811,8 @@ def tiled_blend_apply(
                 raw_tile = tile_fn(tile, aux_tile).astype(np.float64)
             else:
                 raw_tile = tile_fn(tile).astype(np.float64)
+            if not np.all(np.isfinite(raw_tile)):
+                raise ValueError("AI 分块推理输出包含非有限像素 (NaN/Inf)，已中止提交")
             out_tile = np.clip(raw_tile, 0.0, 1.0) if clip_output else raw_tile
             if out_tile.ndim == 3:
                 acc[y0 : y0 + ts, x0 : x0 + ts] += out_tile * win[..., np.newaxis]
@@ -813,16 +829,17 @@ def tiled_blend_apply(
     return cropped, tiles_run
 
 
-_SHA256_CACHE: dict[tuple[str, int, int], str] = {}
+_SHA256_CACHE: dict[tuple[str, int, int, int, int], str] = {}
 
 
-def _file_sha256(path: Path) -> str:
-    """Compute hex SHA-256 of an ONNX file with stat-based caching."""
+def _file_sha256(path: Path, *, use_cache: bool = True) -> str:
+    """Compute hex SHA-256 of an ONNX file with inode/ctime/mtime/size caching (or direct live read)."""
     st = path.stat()
-    key = (str(path.resolve()), int(st.st_mtime_ns), int(st.st_size))
-    cached = _SHA256_CACHE.get(key)
-    if cached is not None:
-        return cached
+    key = (str(path.resolve()), int(st.st_ino), int(st.st_ctime_ns), int(st.st_mtime_ns), int(st.st_size))
+    if use_cache:
+        cached = _SHA256_CACHE.get(key)
+        if cached is not None:
+            return cached
     h = hashlib.sha256()
     with path.open("rb") as fp:
         for chunk in iter(lambda: fp.read(1024 * 1024), b""):
@@ -840,10 +857,45 @@ def _hub_sha_by_filename() -> dict[str, str]:
     }
 
 
+def _hub_sha_by_profile() -> dict[str, str]:
+    return {
+        item["profile"]: item["sha256"].strip().lower()
+        for item in OPEN_SOURCE_MODEL_HUB
+        if item.get("profile") and item.get("sha256")
+    }
+
+
 _SESSION_CACHE_LOCK = threading.Lock()
-_ORT_SESSION_CACHE: OrderedDict[tuple[str, int, int, tuple[str, ...]], tuple[Any, str]] = OrderedDict()
-_COREML_MODEL_CACHE: OrderedDict[tuple[str, int, int], tuple[Any, dict[str, Any]]] = OrderedDict()
-_MAX_CACHED_SESSIONS = 4
+_ORT_SESSION_CACHE: OrderedDict[tuple[Any, ...], tuple[Any, str]] = OrderedDict()
+_COREML_MODEL_CACHE: OrderedDict[tuple[str, str, str], tuple[Any, dict[str, Any]]] = OrderedDict()
+_MAX_CACHED_SESSIONS = 1
+
+
+def _model_ref_info(path: Path) -> tuple[str, str | None]:
+    """Return (portable_model_name, external_resolved_path): preserves subpaths inside MODEL_DIR & external absolute paths outside."""
+    try:
+        resolved = path.resolve()
+        model_root = MODEL_DIR.resolve()
+        if resolved.parent == model_root or model_root in resolved.parents:
+            return resolved.relative_to(model_root).as_posix(), None
+        return resolved.name, str(resolved)
+    except OSError:
+        return path.name, None
+
+
+def _resolve_under_model_dir(name: str) -> Path | None:
+    """Resolve a top-level or nested relative model path inside MODEL_DIR without permitting path traversal."""
+    if not name or Path(name).is_absolute():
+        return None
+    try:
+        root = MODEL_DIR.resolve()
+        cand = (MODEL_DIR / name).resolve()
+        if cand != root and root in cand.parents and cand.exists():
+            return cand
+    except OSError:
+        pass
+    fallback = MODEL_DIR / Path(name).name
+    return fallback if fallback.exists() else None
 
 
 def _dir_size_bytes(path: Path) -> int:
@@ -857,25 +909,112 @@ def _dir_size_bytes(path: Path) -> int:
     return total
 
 
-def _mlpackage_cache_key(path: Path) -> tuple[str, int, int]:
+def _mlpackage_cache_key(path: Path) -> tuple[str, str]:
+    """Build a cache key over all files inside a .mlpackage (inode, ctime, mtime, size) to detect any edit or replacement."""
     resolved = path.resolve()
-    weight_bin = resolved / "Data" / "com.apple.CoreML" / "weights" / "weight.bin"
-    if weight_bin.exists():
-        st = weight_bin.stat()
-        return (str(resolved), int(st.st_mtime_ns), int(st.st_size))
-    return (str(resolved), 0, _dir_size_bytes(resolved))
+    h = hashlib.sha256()
+    for f in sorted(p for p in resolved.rglob("*") if p.is_file()):
+        rel = f.relative_to(resolved).as_posix()
+        if rel == "astrolab_provenance.json":
+            continue
+        try:
+            st = f.stat()
+            h.update(f"{rel}|{st.st_ino}|{st.st_ctime_ns}|{st.st_size}|{st.st_mtime_ns}\n".encode("utf-8"))
+        except OSError:
+            continue
+    return (str(resolved), h.hexdigest())
+
+
+_COREML_SHA256_CACHE: dict[tuple[str, str], str] = {}
+
+
+def _coreml_package_sha256(path: Path, *, use_cache: bool = True) -> str:
+    """Compute a deterministic SHA-256 content digest for a .mlpackage directory."""
+    resolved = path.resolve()
+    key = _mlpackage_cache_key(resolved)
+    if use_cache:
+        cached = _COREML_SHA256_CACHE.get(key)
+        if cached is not None:
+            return cached
+    h = hashlib.sha256()
+    for f in sorted(p for p in resolved.rglob("*") if p.is_file()):
+        rel = f.relative_to(resolved).as_posix()
+        if rel == "astrolab_provenance.json":
+            continue
+        h.update(rel.encode("utf-8"))
+        h.update(b"\0")
+        with f.open("rb") as fh:
+            for chunk in iter(lambda: fh.read(1 << 20), b""):
+                h.update(chunk)
+        h.update(b"\0")
+    digest = h.hexdigest().lower()
+    _COREML_SHA256_CACHE[key] = digest
+    return digest
+
+
+def _read_coreml_provenance(path: Path) -> dict[str, Any] | None:
+    """Read optional astrolab_provenance.json manifest linking a .mlpackage to its source ONNX SHA-256."""
+    candidates = [
+        path / "astrolab_provenance.json",
+        path.with_name(f"{path.name}.provenance.json"),
+    ]
+    for cand in candidates:
+        if cand.is_file():
+            try:
+                data = json.loads(cand.read_text(encoding="utf-8"))
+                if isinstance(data, dict):
+                    return data
+            except Exception:
+                return None
+    return None
+
+
+def _coreml_matches_onnx_sha(pkg_path: Path, expected_onnx_sha: str, *, use_cache: bool = False) -> bool:
+    if not expected_onnx_sha:
+        return False
+    prov = _read_coreml_provenance(pkg_path)
+    if not prov:
+        return False
+    src_sha = str(prov.get("source_onnx_sha256") or "").strip().lower()
+    if src_sha != expected_onnx_sha.strip().lower():
+        return False
+    expected_pkg_sha = str(prov.get("package_sha256") or "").strip().lower()
+    if not expected_pkg_sha or expected_pkg_sha != _coreml_package_sha256(pkg_path, use_cache=use_cache):
+        return False
+    return True
+
+
+def release_ai_inference_sessions() -> None:
+    """Release idle cached ONNX Runtime / CoreML sessions and return freed arenas to the OS."""
+    with _SESSION_CACHE_LOCK:
+        evicted = bool(_ORT_SESSION_CACHE or _COREML_MODEL_CACHE)
+        _ORT_SESSION_CACHE.clear()
+        _COREML_MODEL_CACHE.clear()
+    if evicted:
+        try:
+            from backend.engine.memory_guard import release_os_heap_arenas
+
+            release_os_heap_arenas()
+        except Exception:
+            pass
 
 
 def clear_ai_session_caches() -> None:
-    """Clear cached ORT sessions and CoreML MLModel instances."""
-    with _SESSION_CACHE_LOCK:
-        _ORT_SESSION_CACHE.clear()
-        _COREML_MODEL_CACHE.clear()
+    """Clear cached ORT sessions, CoreML MLModel instances, and file/package digest caches."""
+    release_ai_inference_sessions()
+    _SHA256_CACHE.clear()
+    _COREML_SHA256_CACHE.clear()
 
 
 def get_onnx_runtime_info() -> dict[str, Any]:
     """Inspect onnxruntime / native CoreML availability and locally staged models."""
     hub_sha = _hub_sha_by_filename()
+    coreml_expected_onnx: dict[str, str] = {}
+    for cfg in AI_MODEL_PROFILES.values():
+        cm_fn = str(cfg.get("coreml_filename") or "")
+        df_fn = str(cfg.get("default_filename") or "")
+        if cm_fn and df_fn and df_fn in hub_sha:
+            coreml_expected_onnx[cm_fn.lower()] = hub_sha[df_fn]
     models: list[dict[str, Any]] = []
     coreml_models: list[dict[str, Any]] = []
     if MODEL_DIR.exists():
@@ -893,10 +1032,13 @@ def get_onnx_runtime_info() -> dict[str, Any]:
             )
         for p in sorted(MODEL_DIR.glob("*.mlpackage")):
             if p.is_dir():
+                exp_src = coreml_expected_onnx.get(p.name.lower(), "")
                 coreml_models.append(
                     {
                         "name": p.name,
                         "size_kb": round(_dir_size_bytes(p) / 1024.0, 1),
+                        "sha256": _coreml_package_sha256(p),
+                        "provenance_verified": _coreml_matches_onnx_sha(p, exp_src),
                     }
                 )
     coreml_native = bool(ct is not None)
@@ -940,59 +1082,121 @@ def delete_onnx_model(model_name: str) -> dict[str, Any]:
     return {"deleted": safe}
 
 
-def _open_session(model_source: bytes | str | Path, prefer_coreml: bool = True):
+def _open_session(
+    model_source: bytes | str | Path,
+    prefer_coreml: bool = True,
+    *,
+    content_sha: str | None = None,
+    model_bytes: bytes | None = None,
+):
     if ort is None:
         raise RuntimeError("当前环境未安装 onnxruntime")
     provs = ["CPUExecutionProvider"]
     if prefer_coreml and "CoreMLExecutionProvider" in ort.get_available_providers():
         provs = ["CoreMLExecutionProvider", "CPUExecutionProvider"]
 
-    cache_key: tuple[str, int, int, tuple[str, ...]] | None = None
-    if isinstance(model_source, (str, Path)):
+    cache_key: tuple[Any, ...] | None = None
+    src: bytes | str
+    if model_bytes is not None:
+        digest = str(content_sha or hashlib.sha256(model_bytes).hexdigest().lower())
+        cache_key = ("bytes_sha", digest, tuple(provs))
+        src = model_bytes
+    elif isinstance(model_source, (str, Path)):
         p = Path(model_source)
         if p.exists():
             st = p.stat()
-            cache_key = (str(p.resolve()), int(st.st_mtime_ns), int(st.st_size), tuple(provs))
-            with _SESSION_CACHE_LOCK:
-                if _COREML_MODEL_CACHE:
-                    _COREML_MODEL_CACHE.clear()
-                cached = _ORT_SESSION_CACHE.get(cache_key)
-                if cached is not None:
-                    _ORT_SESSION_CACHE.move_to_end(cache_key)
-                    return cached
+            cache_key = (
+                "path",
+                str(p.resolve()),
+                int(st.st_ino),
+                int(st.st_ctime_ns),
+                int(st.st_mtime_ns),
+                int(st.st_size),
+                str(content_sha or ""),
+                tuple(provs),
+            )
+        src = str(p)
+    else:
+        src = model_source
 
-    src = str(model_source) if isinstance(model_source, Path) else model_source
+    if cache_key is not None:
+        evicted_before_open = False
+        with _SESSION_CACHE_LOCK:
+            if _COREML_MODEL_CACHE:
+                _COREML_MODEL_CACHE.clear()
+                evicted_before_open = True
+            cached = _ORT_SESSION_CACHE.get(cache_key)
+            if cached is not None:
+                _ORT_SESSION_CACHE.move_to_end(cache_key)
+                return cached
+            cap = max(1, int(_MAX_CACHED_SESSIONS))
+            while len(_ORT_SESSION_CACHE) >= cap:
+                _ORT_SESSION_CACHE.popitem(last=False)
+                evicted_before_open = True
+        if evicted_before_open:
+            try:
+                from backend.engine.memory_guard import release_os_heap_arenas
+
+                release_os_heap_arenas()
+            except Exception:
+                pass
+
     try:
         sess = ort.InferenceSession(src, providers=provs)
     except Exception:
-        sess = ort.InferenceSession(src, providers=["CPUExecutionProvider"])
+        try:
+            sess = ort.InferenceSession(src, providers=["CPUExecutionProvider"])
+        except Exception as exc:
+            raise RuntimeError(f"ONNX Runtime 加载模型失败: {exc}") from exc
     active = sess.get_providers()[0] if sess.get_providers() else "CPUExecutionProvider"
     result = (sess, active)
     if cache_key is not None:
+        cap = max(1, int(_MAX_CACHED_SESSIONS))
         with _SESSION_CACHE_LOCK:
             _ORT_SESSION_CACHE[cache_key] = result
             _ORT_SESSION_CACHE.move_to_end(cache_key)
-            while len(_ORT_SESSION_CACHE) > _MAX_CACHED_SESSIONS:
+            while len(_ORT_SESSION_CACHE) > cap:
                 _ORT_SESSION_CACHE.popitem(last=False)
     return result
 
 
-def _open_coreml_model(model_path: str | Path) -> tuple[Any, dict[str, Any]]:
+def _open_coreml_model(
+    model_path: str | Path,
+    *,
+    content_sha: str | None = None,
+) -> tuple[Any, dict[str, Any]]:
     if ct is None:
         raise RuntimeError("当前环境未安装 coremltools，无法运行原生 CoreML .mlpackage 推理")
     p = Path(model_path)
     if not p.exists():
         raise FileNotFoundError(f"未找到 CoreML 模型包: {p}")
-    key = _mlpackage_cache_key(p)
+    pkg_key = _mlpackage_cache_key(p)
+    key = (pkg_key[0], pkg_key[1], str(content_sha or ""))
+    evicted_before_open = False
     with _SESSION_CACHE_LOCK:
         if _ORT_SESSION_CACHE:
             _ORT_SESSION_CACHE.clear()
+            evicted_before_open = True
         cached = _COREML_MODEL_CACHE.get(key)
         if cached is not None:
             _COREML_MODEL_CACHE.move_to_end(key)
             return cached
+        cap = max(1, int(_MAX_CACHED_SESSIONS))
+        while len(_COREML_MODEL_CACHE) >= cap:
+            _COREML_MODEL_CACHE.popitem(last=False)
+            evicted_before_open = True
+    if evicted_before_open:
+        try:
+            from backend.engine.memory_guard import release_os_heap_arenas
 
-    mlmodel = ct.models.MLModel(str(p), compute_units=ct.ComputeUnit.CPU_AND_GPU)
+            release_os_heap_arenas()
+        except Exception:
+            pass
+
+    try:
+        mlmodel = ct.models.MLModel(str(p), compute_units=ct.ComputeUnit.CPU_AND_GPU)
+    except Exception as exc:
+        raise RuntimeError(f"CoreML 加载模型失败: {exc}") from exc
     spec = mlmodel.get_spec()
     inputs = [
         {"name": inp.name, "shape": [int(d) for d in inp.type.multiArrayType.shape]}
@@ -1004,10 +1208,11 @@ def _open_coreml_model(model_path: str | Path) -> tuple[Any, dict[str, Any]]:
     ]
     info = {"inputs": inputs, "outputs": outputs}
     result = (mlmodel, info)
+    cap = max(1, int(_MAX_CACHED_SESSIONS))
     with _SESSION_CACHE_LOCK:
         _COREML_MODEL_CACHE[key] = result
         _COREML_MODEL_CACHE.move_to_end(key)
-        while len(_COREML_MODEL_CACHE) > _MAX_CACHED_SESSIONS:
+        while len(_COREML_MODEL_CACHE) > cap:
             _COREML_MODEL_CACHE.popitem(last=False)
     return result
 
@@ -1031,29 +1236,117 @@ def save_onnx_model(filename: str, raw_bytes: bytes) -> dict[str, Any]:
     }
 
 
-def _build_cond_batch_from_shape(c_shape: Sequence[Any], cond_vec: Sequence[float] | None, batch_size: int) -> np.ndarray:
+_FLOAT32_MAX = float(np.finfo(np.float32).max)
+
+
+def _validate_finite_float(val: Any, name: str) -> float:
+    try:
+        fv = float(val)
+    except (TypeError, ValueError) as exc:
+        raise ValueError(f"{name} 必须为有限数值: {val!r}") from exc
+    if not math.isfinite(fv) or abs(fv) > _FLOAT32_MAX:
+        raise ValueError(f"{name} 包含非有限数值或超出 float32 范围 (NaN/Inf): {val!r}")
+    return fv
+
+
+def _validate_cond_vec(cond_vec: Sequence[Any] | None) -> list[float] | None:
+    if cond_vec is None:
+        return None
+    out: list[float] = []
+    for idx, v in enumerate(cond_vec):
+        out.append(_validate_finite_float(v, f"cond_vec[{idx}]"))
+    return out
+
+
+def _resolve_effective_cond_vec(
+    c_shape: Sequence[Any],
+    cond_vec: Sequence[float] | None,
+    *,
+    task: str | None = None,
+) -> tuple[list[float], list[float]]:
+    """Resolve effective conditioning vector for a model input shape and return (vals, truncated_nonzero)."""
     inferred_dim = int(c_shape[1]) if (len(c_shape) >= 2 and isinstance(c_shape[1], int)) else None
+    t_low = (task or "").strip().lower()
+    truncated_nonzero: list[float] = []
     if cond_vec is not None:
-        vals = [float(v) for v in cond_vec]
+        vals = _validate_cond_vec(cond_vec) or []
         if inferred_dim is not None and inferred_dim > 0:
             if len(vals) < inferred_dim:
                 vals.extend([0.0] * (inferred_dim - len(vals)))
             elif len(vals) > inferred_dim:
+                extras = vals[inferred_dim:]
+                truncated_nonzero = [v for v in extras if abs(v) > 1e-9]
                 vals = vals[:inferred_dim]
     elif inferred_dim == 2:
         vals = [1.0, 0.65]
     elif inferred_dim == 3:
-        vals = [1.0, 0.85, 0.65]
+        vals = [1.0, 0.65, 0.0] if t_low == "denoise" else [1.0, 0.85, 0.65]
     elif inferred_dim is not None and inferred_dim > 0:
         vals = [1.0] * inferred_dim
     else:
         vals = [1.0]
+    arr_f32 = np.asarray(vals, dtype=np.float32)
+    if not np.all(np.isfinite(arr_f32)):
+        raise ValueError(f"cond_vec 转为 float32 后包含非有限数值: {vals!r}")
+    canon_vals = [0.0 if float(v) == 0.0 else float(v) for v in arr_f32.tolist()]
+    return canon_vals, truncated_nonzero
+
+
+def _build_cond_batch_from_shape(
+    c_shape: Sequence[Any],
+    cond_vec: Sequence[float] | None,
+    batch_size: int,
+    *,
+    task: str | None = None,
+) -> np.ndarray:
+    vals, _ = _resolve_effective_cond_vec(c_shape, cond_vec, task=task)
     row = np.array([vals], dtype=np.float32)
+    if not np.all(np.isfinite(row)):
+        raise ValueError(f"cond_vec float32 批次包含非有限数值: {vals!r}")
     return np.repeat(row, batch_size, axis=0)
 
 
-def _build_cond_batch(cond_meta: Any, cond_vec: Sequence[float] | None, batch_size: int) -> np.ndarray:
-    return _build_cond_batch_from_shape(list(cond_meta.shape), cond_vec, batch_size)
+def _build_cond_batch(
+    cond_meta: Any,
+    cond_vec: Sequence[float] | None,
+    batch_size: int,
+    *,
+    task: str | None = None,
+) -> np.ndarray:
+    return _build_cond_batch_from_shape(list(cond_meta.shape), cond_vec, batch_size, task=task)
+
+
+def _resolve_effective_tiling(
+    tile_size: int,
+    overlap: int,
+    guard_margin: int,
+    *,
+    fixed_tile_size: int | None = None,
+    tile_multiple: int = 1,
+) -> tuple[int, int, int, list[str]]:
+    """Compute consistent safe (tile_size, overlap, guard_margin) across ONNX and CoreML engines."""
+    req_ts = max(32, int(tile_size))
+    mult = max(1, int(tile_multiple))
+    notes: list[str] = []
+    if fixed_tile_size is not None and fixed_tile_size >= 32:
+        eff_ts = int(fixed_tile_size)
+        if req_ts != eff_ts:
+            notes.append(f"模型固定输入尺寸为 {eff_ts}px，已自动忽略手动分块尺寸 {req_ts}px。")
+    else:
+        if mult > 1 and (req_ts % mult) != 0:
+            eff_ts = ((req_ts + mult - 1) // mult) * mult
+            notes.append(f"分块尺寸 {req_ts}px 不是模型步幅 {mult} 的整数倍，已自动对齐至 {eff_ts}px。")
+        else:
+            eff_ts = req_ts
+    req_gm = max(0, int(guard_margin))
+    eff_gm = min(req_gm, eff_ts // 6)
+    max_ov = (eff_ts // 2 - 1) if eff_gm > 0 else (eff_ts // 3)
+    eff_ov = max(8, min(max_ov, int(overlap)))
+    if eff_gm > 0 and 2 * eff_gm >= eff_ov:
+        eff_gm = max(0, (eff_ov - 8) // 2)
+    if eff_ov != int(overlap) or eff_gm != req_gm:
+        notes.append(f"分块重叠/保护边界已按安全约束调整为 tile={eff_ts}, overlap={eff_ov}, guard={eff_gm}。")
+    return eff_ts, eff_ov, eff_gm, notes
 
 
 def _prepare_ai_inputs(
@@ -1069,7 +1362,13 @@ def _prepare_ai_inputs(
 ) -> dict[str, Any]:
     from backend.engine.stf import apply_stf_params, compute_invertible_prestretch_params
 
-    work = np.clip(data.astype(np.float32, copy=False), 0.0, 1.0)
+    _validate_finite_float(target_bg, "target_bg")
+    raw_f32 = np.asarray(data, dtype=np.float32)
+    if raw_f32.size == 0 or any(int(d) <= 0 for d in raw_f32.shape):
+        raise ValueError(f"输入图像尺寸为空: {raw_f32.shape}")
+    if not np.all(np.isfinite(raw_f32)):
+        raise ValueError("输入图像包含非有限像素 (NaN/Inf)，无法执行 AI 推理")
+    work = np.clip(raw_f32, 0.0, 1.0)
     eff_rgb_mode = (rgb_mode or "independent").strip().lower()
     if eff_rgb_mode not in ("independent", "linked"):
         raise ValueError(f"Unsupported rgb_mode: {rgb_mode!r} (expected 'independent' or 'linked')")
@@ -1080,12 +1379,16 @@ def _prepare_ai_inputs(
     ps_params: dict[str, list[float]] | None = None
     norm_params: list[tuple[float, float, float, float]] | None = None
     domain_info: dict[str, Any] | None = None
-    eff_cond_vec = [float(v) for v in cond_vec] if cond_vec is not None else None
+    eff_task_low = (task or "").lower()
+    eff_cond_vec = _validate_cond_vec(cond_vec)
+    # Canonicalize incomplete Deconv conditioning vectors before damping/guardrail checks
+    if eff_task_low == "deconv" and eff_cond_vec is not None and len(eff_cond_vec) < 3:
+        eff_cond_vec = eff_cond_vec + [0.0] * (3 - len(eff_cond_vec))
+    orig_cond_vec = list(eff_cond_vec) if eff_cond_vec is not None else None
     min_dyn_snr: float | None = None
     deconv_damped = False
     infer_input = work
     is_stretched = False
-    eff_task_low = (task or "").lower()
     if auto_linear_norm:
         domain_info = detect_input_domain(work)
         if eff_domain_mode == "linear":
@@ -1105,15 +1408,16 @@ def _prepare_ai_inputs(
         if eff_task_low == "deconv":
             base_c = list(eff_cond_vec) if eff_cond_vec is not None else [1.0, 0.85, 0.65]
             if len(base_c) >= 3:
+                tail_c = list(base_c[3:])
                 if min_dyn_snr < 15.0:
                     damp = float(np.clip((min_dyn_snr - 4.0) / 11.0, 0.0, 1.0))
                     if is_stretched:
                         damp = min(damp, 0.45)
                     c_eff = base_c[0] * float(np.clip(min_dyn_snr / 6.0, 0.25, 1.0)) if min_dyn_snr < 6.0 else base_c[0]
-                    eff_cond_vec = [c_eff, base_c[1] * damp, base_c[2] * damp]
+                    eff_cond_vec = [c_eff, base_c[1] * damp, base_c[2] * damp, *tail_c]
                     deconv_damped = True
                 elif is_stretched:
-                    eff_cond_vec = [base_c[0], base_c[1] * 0.45, base_c[2] * 0.45]
+                    eff_cond_vec = [base_c[0], base_c[1] * 0.45, base_c[2] * 0.45, *tail_c]
                     deconv_damped = True
     elif pre_stretch:
         ps_params = compute_invertible_prestretch_params(work, target_bg=target_bg, linked=True)
@@ -1125,7 +1429,7 @@ def _prepare_ai_inputs(
         "ps_params": ps_params,
         "norm_params": norm_params,
         "domain_info": domain_info,
-        "orig_cond_vec": [float(v) for v in cond_vec] if cond_vec is not None else None,
+        "orig_cond_vec": orig_cond_vec,
         "eff_cond_vec": eff_cond_vec,
         "min_dyn_snr": min_dyn_snr,
         "deconv_damped": deconv_damped,
@@ -1144,6 +1448,9 @@ def _finalize_ai_output(
 ) -> np.ndarray:
     from backend.engine.stf import inverse_stf_params
 
+    amt_f = _validate_finite_float(blend_amount, "blend_amount")
+    if not np.all(np.isfinite(merged)):
+        raise ValueError("AI 模型推理输出包含非有限像素 (NaN/Inf)，已中止提交")
     work = prep["work"]
     norm_params = prep["norm_params"]
     ps_params = prep["ps_params"]
@@ -1153,6 +1460,8 @@ def _finalize_ai_output(
 
     if norm_params is not None:
         denorm = _denormalize_linear_from_ai(merged, norm_params)
+        if not np.all(np.isfinite(denorm)):
+            raise ValueError("AI 模型反归一化输出包含非有限像素 (NaN/Inf)，已中止提交")
         if eff_task_low in ("starless", "starsep"):
             if denorm.ndim == 2:
                 min_in = float(np.min(work))
@@ -1186,8 +1495,13 @@ def _finalize_ai_output(
         merged = np.clip(denorm, 0.0, 1.0).astype(np.float32)
     elif ps_params is not None:
         merged = inverse_stf_params(merged, ps_params)
-    amt = float(np.clip(blend_amount, 0.0, 1.0))
-    return np.clip(work * (1.0 - amt) + merged * amt, 0.0, 1.0).astype(np.float32)
+        if not np.all(np.isfinite(merged)):
+            raise ValueError("AI 逆拉伸输出包含非有限像素 (NaN/Inf)，已中止提交")
+    amt = float(np.clip(amt_f, 0.0, 1.0))
+    out = np.clip(work * (1.0 - amt) + merged * amt, 0.0, 1.0).astype(np.float32)
+    if not np.all(np.isfinite(out)):
+        raise ValueError("AI 混合结果包含非有限像素 (NaN/Inf)，已中止提交")
+    return out
 
 
 def _resolve_psf_map(work: np.ndarray, psf_map: np.ndarray | None) -> tuple[np.ndarray, dict[str, Any]]:
@@ -1214,6 +1528,7 @@ def _guard_rgb_deconv_cogate(
         return (list(eff_cond_vec) if eff_cond_vec is not None else None), False
     base_c = list(orig_cond_vec) if (orig_cond_vec is not None and len(orig_cond_vec) >= 3) else [1.0, 0.85, 0.65]
     c_eff, s_star, s_non = float(eff_cond_vec[0]), float(eff_cond_vec[1]), float(eff_cond_vec[2])
+    tail_c = [float(v) for v in eff_cond_vec[3:]]
     if max(float(base_c[1]), float(base_c[2])) >= 0.5 and max(s_star, s_non) < 0.5:
         max_damped = max(s_star, s_non)
         if max_damped > 1e-6:
@@ -1225,7 +1540,7 @@ def _guard_rgb_deconv_cogate(
             s_star = 0.5 if float(base_c[1]) >= float(base_c[2]) else 0.0
             s_non = 0.5 if float(base_c[2]) > float(base_c[1]) else 0.0
             c_eff *= 0.25
-        return [c_eff, s_star, s_non], True
+        return [c_eff, s_star, s_non, *tail_c], True
     return list(eff_cond_vec), False
 
 
@@ -1287,6 +1602,8 @@ def run_coreml_tiled(
     domain_mode: str = "auto",
     psf_input_name: str | None = None,
     psf_map: np.ndarray | None = None,
+    tile_multiple: int = 1,
+    content_sha: str | None = None,
 ) -> tuple[np.ndarray, dict[str, Any]]:
     """Run native Apple Silicon CoreML FP16 tiled inference via coremltools."""
     t0 = time.perf_counter()
@@ -1305,7 +1622,7 @@ def run_coreml_tiled(
     eff_cond_vec = prep["eff_cond_vec"]
     eff_task_low = prep["eff_task_low"]
 
-    mlmodel, spec_info = _open_coreml_model(model_path)
+    mlmodel, spec_info = _open_coreml_model(model_path, content_sha=content_sha)
     inputs_meta = spec_info["inputs"]
     inp_meta = inputs_meta[0]
     out_name = spec_info["outputs"][0]["name"]
@@ -1330,7 +1647,10 @@ def run_coreml_tiled(
 
     in_shape = inp_meta["shape"]
     expected_c = int(in_shape[1]) if len(in_shape) == 4 and in_shape[1] in (1, 3) else (3 if infer_input.ndim == 3 else 1)
-    eff_ts = int(in_shape[2]) if len(in_shape) == 4 and in_shape[2] >= 32 else int(tile_size)
+    fixed_ts = int(in_shape[2]) if len(in_shape) == 4 and isinstance(in_shape[2], int) and in_shape[2] >= 32 else None
+    eff_ts, eff_ov, eff_gm, tiling_notes = _resolve_effective_tiling(
+        tile_size, overlap, guard_margin, fixed_tile_size=fixed_ts, tile_multiple=tile_multiple
+    )
     eff_cond_vec, co_gate_guarded = _guard_rgb_deconv_cogate(
         prep["orig_cond_vec"],
         eff_cond_vec,
@@ -1339,18 +1659,19 @@ def run_coreml_tiled(
         deconv_damped=bool(prep["deconv_damped"]),
     )
 
-    eff_gm = max(0, min(int(guard_margin), eff_ts // 6))
-    max_ov = (eff_ts // 2 - 1) if eff_gm > 0 else (eff_ts // 3)
-    eff_ov = max(8, min(max_ov, int(overlap)))
-    if eff_gm > 0 and 2 * eff_gm >= eff_ov:
-        eff_gm = max(0, (eff_ov - 8) // 2)
-
     psf_hwc: np.ndarray | None = None
     psf_info: dict[str, Any] | None = None
     if psf_meta is not None:
         psf_hwc, psf_info = _resolve_psf_map(work, psf_map)
 
-    cond_arr = _build_cond_batch_from_shape(cond_meta["shape"], eff_cond_vec, 1) if cond_meta is not None else None
+    cond_used: list[float] | None = None
+    cond_truncated: list[float] = []
+    cond_arr: np.ndarray | None = None
+    if cond_meta is not None:
+        cond_used, cond_truncated = _resolve_effective_cond_vec(cond_meta["shape"], eff_cond_vec, task=eff_task_low)
+        cond_arr = np.array([cond_used], dtype=np.float32)
+        if not np.all(np.isfinite(cond_arr)):
+            raise ValueError(f"CoreML 条件向量包含非有限 float32 数值: {cond_used!r}")
 
     def _infer_tile(tile: np.ndarray, psf_tile: np.ndarray | None = None) -> np.ndarray:
         was_mono = tile.ndim == 2
@@ -1368,7 +1689,12 @@ def run_coreml_tiled(
                     feed[cond_meta["name"]] = cond_arr
                 if psf_meta is not None and psf_nchw is not None:
                     feed[psf_meta["name"]] = psf_nchw
-                pred = np.asarray(mlmodel.predict(feed)[out_name], dtype=np.float32)
+                try:
+                    pred = np.asarray(mlmodel.predict(feed)[out_name], dtype=np.float32)
+                except Exception as exc:
+                    raise RuntimeError(f"CoreML 推理执行失败: {exc}") from exc
+                if not np.all(np.isfinite(pred)):
+                    raise ValueError("CoreML 模型推理输出包含非有限像素 (NaN/Inf)，已中止提交")
                 out_ch[:, :, c] = pred[0, 0] if pred.ndim == 4 else pred[0]
             if not auto_linear_norm:
                 out_ch = np.clip(out_ch, 0.0, 1.0)
@@ -1390,7 +1716,12 @@ def run_coreml_tiled(
             feed[cond_meta["name"]] = cond_arr
         if psf_meta is not None and psf_nchw is not None:
             feed[psf_meta["name"]] = psf_nchw
-        pred = np.asarray(mlmodel.predict(feed)[out_name], dtype=np.float32)
+        try:
+            pred = np.asarray(mlmodel.predict(feed)[out_name], dtype=np.float32)
+        except Exception as exc:
+            raise RuntimeError(f"CoreML 推理执行失败: {exc}") from exc
+        if not np.all(np.isfinite(pred)):
+            raise ValueError("CoreML 模型推理输出包含非有限像素 (NaN/Inf)，已中止提交")
         out_arr = np.transpose(pred[0], (1, 2, 0)) if pred.ndim == 4 else pred[0]
         if out_arr.ndim == 3 and out_arr.shape[2] == 1:
             out_arr = out_arr[..., 0]
@@ -1437,8 +1768,15 @@ def run_coreml_tiled(
         meta["dynamic_snr"] = round(float(prep["min_dyn_snr"]), 3)
     if prep["deconv_damped"]:
         meta["deconv_damped"] = True
-    if cond_meta is not None and cond_arr is not None:
-        meta["cond_vec"] = [float(v) for v in cond_arr[0]]
+    if tiling_notes:
+        meta.setdefault("warnings", []).extend(tiling_notes)
+    if cond_meta is not None and cond_used is not None:
+        meta["cond_vec"] = [float(v) for v in cond_used]
+        if cond_truncated:
+            meta["cond_vec_truncated"] = True
+            meta.setdefault("warnings", []).append(
+                f"当前已安装模型仅支持 {len(cond_used)} 维条件输入，额外的非零参数 ({cond_truncated}) 未生效。"
+            )
     if psf_info is not None:
         meta["psf_field"] = psf_info
     if prep["ps_params"] is not None:
@@ -1473,6 +1811,9 @@ def run_onnx_tiled(
     domain_mode: str = "auto",
     psf_input_name: str | None = None,
     psf_map: np.ndarray | None = None,
+    tile_multiple: int = 1,
+    content_sha: str | None = None,
+    model_bytes: bytes | None = None,
 ) -> tuple[np.ndarray, dict[str, Any]]:
     """Run tiled float32 inference using an ONNX model with optional CoreML acceleration, spatial PSF map, & invertible normalization."""
     t0 = time.perf_counter()
@@ -1491,7 +1832,12 @@ def run_onnx_tiled(
     eff_cond_vec = prep["eff_cond_vec"]
     eff_task_low = prep["eff_task_low"]
 
-    sess, active_provider = _open_session(model_source, prefer_coreml=prefer_coreml)
+    sess, active_provider = _open_session(
+        model_source,
+        prefer_coreml=prefer_coreml,
+        content_sha=content_sha,
+        model_bytes=model_bytes,
+    )
     inputs_meta = sess.get_inputs()
     inp_meta = inputs_meta[0]
     out_meta = sess.get_outputs()[0]
@@ -1518,20 +1864,24 @@ def run_onnx_tiled(
     # Detect layout (NCHW vs NHWC) and fixed spatial size if non-dynamic
     layout = "NCHW"
     expected_c = 3 if infer_input.ndim == 3 else 1
-    eff_ts = int(tile_size)
+    fixed_ts: int | None = None
     if len(in_shape) == 4:
         c1, c3 = in_shape[1], in_shape[3]
         if isinstance(c3, int) and c3 in (1, 3) and not (isinstance(c1, int) and c1 in (1, 3)):
             layout = "NHWC"
             expected_c = c3
             if isinstance(in_shape[1], int) and in_shape[1] >= 32:
-                eff_ts = in_shape[1]
+                fixed_ts = in_shape[1]
         else:
             layout = "NCHW"
             if isinstance(c1, int) and c1 in (1, 3):
                 expected_c = c1
             if isinstance(in_shape[2], int) and in_shape[2] >= 32:
-                eff_ts = in_shape[2]
+                fixed_ts = in_shape[2]
+
+    eff_ts, eff_ov, eff_gm, tiling_notes = _resolve_effective_tiling(
+        tile_size, overlap, guard_margin, fixed_tile_size=fixed_ts, tile_multiple=tile_multiple
+    )
 
     psf_hwc: np.ndarray | None = None
     psf_info: dict[str, Any] | None = None
@@ -1544,6 +1894,10 @@ def run_onnx_tiled(
         eff_task_low=eff_task_low,
         deconv_damped=bool(prep["deconv_damped"]),
     )
+    cond_used: list[float] | None = None
+    cond_truncated: list[float] = []
+    if cond_meta is not None:
+        cond_used, cond_truncated = _resolve_effective_cond_vec(list(cond_meta.shape), eff_cond_vec, task=eff_task_low)
 
     def _format_psf_batch(psf_tile: np.ndarray, batch_size: int) -> np.ndarray:
         if layout == "NCHW":
@@ -1564,10 +1918,15 @@ def run_onnx_tiled(
                 arr = np.transpose(tile, (2, 0, 1))[:, :, :, np.newaxis].astype(np.float32)
             feed: dict[str, Any] = {inp_meta.name: arr}
             if cond_meta is not None:
-                feed[cond_meta.name] = _build_cond_batch(cond_meta, eff_cond_vec, n_ch)
+                feed[cond_meta.name] = _build_cond_batch(cond_meta, eff_cond_vec, n_ch, task=eff_task_low)
             if psf_meta is not None and psf_tile is not None:
                 feed[psf_meta.name] = _format_psf_batch(psf_tile, n_ch)
-            pred = sess.run([out_meta.name], feed)[0]
+            try:
+                pred = sess.run([out_meta.name], feed)[0]
+            except Exception as exc:
+                raise RuntimeError(f"ONNX Runtime 推理执行失败: {exc}") from exc
+            if not np.all(np.isfinite(pred)):
+                raise ValueError("ONNX 模型推理输出包含非有限像素 (NaN/Inf)，已中止提交")
             if layout == "NCHW":
                 out_arr = np.transpose(pred[:, 0, :, :], (1, 2, 0))
             else:
@@ -1597,10 +1956,15 @@ def run_onnx_tiled(
 
         feed = {inp_meta.name: arr}
         if cond_meta is not None:
-            feed[cond_meta.name] = _build_cond_batch(cond_meta, eff_cond_vec, 1)
+            feed[cond_meta.name] = _build_cond_batch(cond_meta, eff_cond_vec, 1, task=eff_task_low)
         if psf_meta is not None and psf_tile is not None:
             feed[psf_meta.name] = _format_psf_batch(psf_tile, 1)
-        pred = sess.run([out_meta.name], feed)[0]
+        try:
+            pred = sess.run([out_meta.name], feed)[0]
+        except Exception as exc:
+            raise RuntimeError(f"ONNX Runtime 推理执行失败: {exc}") from exc
+        if not np.all(np.isfinite(pred)):
+            raise ValueError("ONNX 模型推理输出包含非有限像素 (NaN/Inf)，已中止提交")
         if layout == "NCHW":
             out_arr = np.transpose(pred[0], (1, 2, 0)) if pred.ndim == 4 else pred[0]
         else:
@@ -1620,8 +1984,8 @@ def run_onnx_tiled(
         infer_input,
         _infer_tile,
         tile_size=eff_ts,
-        overlap=overlap,
-        guard_margin=guard_margin,
+        overlap=eff_ov,
+        guard_margin=eff_gm,
         clip_output=not auto_linear_norm,
         aux_map=psf_hwc,
     )
@@ -1633,8 +1997,8 @@ def run_onnx_tiled(
         "layout": layout,
         "in_channels": int(expected_c),
         "tile_size": eff_ts,
-        "overlap": int(overlap),
-        "guard_margin": int(guard_margin),
+        "overlap": int(eff_ov),
+        "guard_margin": int(eff_gm),
         "tiles_run": tiles_run,
         "elapsed_ms": elapsed_ms,
         "pre_stretch": bool(pre_stretch and not auto_linear_norm),
@@ -1650,8 +2014,15 @@ def run_onnx_tiled(
         meta["dynamic_snr"] = round(float(prep["min_dyn_snr"]), 3)
     if prep["deconv_damped"]:
         meta["deconv_damped"] = True
-    if cond_meta is not None:
-        meta["cond_vec"] = [float(v) for v in _build_cond_batch(cond_meta, eff_cond_vec, 1)[0]]
+    if tiling_notes:
+        meta.setdefault("warnings", []).extend(tiling_notes)
+    if cond_meta is not None and cond_used is not None:
+        meta["cond_vec"] = [float(v) for v in cond_used]
+        if cond_truncated:
+            meta["cond_vec_truncated"] = True
+            meta.setdefault("warnings", []).append(
+                f"当前已安装模型仅支持 {len(cond_used)} 维条件输入，额外的非零参数 ({cond_truncated}) 未生效。"
+            )
     if psf_info is not None:
         meta["psf_field"] = psf_info
     if prep["ps_params"] is not None:
@@ -1665,6 +2036,45 @@ def run_onnx_tiled(
         co_gate_guarded=co_gate_guarded,
     )
     return blended, meta
+
+
+def build_ai_replay_params(request_params: dict[str, Any], info: dict[str, Any]) -> dict[str, Any]:
+    """Centralize canonical, profile-independent replay parameters across all AI execution paths."""
+    req = dict(request_params or {})
+    fallback_used = bool(info.get("fallback_used"))
+    resolved_task = str(info.get("task") or req.get("task") or "starless")
+    resolved_model = "builtin" if fallback_used else str(info.get("model_name") or req.get("model_name") or "builtin")
+    resolved_profile = info.get("profile")
+    if resolved_profile is None:
+        resolved_profile = req.get("profile")
+    pre_damping_cond = info.get("resolved_cond_input")
+    if pre_damping_cond is None and req.get("cond_vec") is not None:
+        pre_damping_cond = list(req["cond_vec"])
+
+    return {
+        **{k: v for k, v in req.items() if k not in ("doc_id", "create_new")},
+        "task": resolved_task,
+        "model_name": resolved_model,
+        "resolved_model_path": None if fallback_used else info.get("resolved_model_path"),
+        "profile": resolved_profile,
+        "tile_size": info.get("tile_size", req.get("tile_size")),
+        "overlap": info.get("overlap", req.get("overlap")),
+        "guard_margin": info.get("guard_margin", req.get("guard_margin")),
+        "pre_stretch": bool(info.get("resolved_pre_stretch", req.get("pre_stretch", False))),
+        "target_bg": float(info.get("resolved_target_bg", req.get("target_bg", 0.22))),
+        "auto_linear_norm": bool(info.get("resolved_auto_linear_norm", info.get("auto_linear_norm", req.get("auto_linear_norm", False)))),
+        "rgb_mode": info.get("resolved_rgb_mode", info.get("rgb_mode", req.get("rgb_mode"))),
+        "domain_mode": info.get("resolved_domain_mode", info.get("domain_mode", req.get("domain_mode"))),
+        "two_stage_residual": bool(info.get("resolved_two_stage_residual", info.get("two_stage_residual", False))),
+        "blend_amount": float(req.get("blend_amount", 1.0)),
+        "prefer_coreml": bool(req.get("prefer_coreml", True)),
+        "cond_vec": list(pre_damping_cond) if isinstance(pre_damping_cond, (list, tuple)) else None,
+        "effective_cond_vec": info.get("cond_vec"),
+        "fallback_used": fallback_used,
+        "model_sha256": None if fallback_used else info.get("model_sha256"),
+        "engine": info.get("engine"),
+        "pinned_replay": True,
+    }
 
 
 def run_ai_task(
@@ -1684,6 +2094,12 @@ def run_ai_task(
     rgb_mode: str | None = None,
     domain_mode: str | None = None,
     psf_map: np.ndarray | None = None,
+    force_fallback: bool = False,
+    expected_sha256: str | None = None,
+    required_engine: str | None = None,
+    pinned_replay: bool = False,
+    resolved_model_path: str | None = None,
+    two_stage_residual: bool | None = None,
 ) -> tuple[np.ndarray, dict[str, Any]]:
     """Run local ONNX tiled inference or builtin physical fallback engine."""
     from backend.engine.stf import (
@@ -1695,20 +2111,26 @@ def run_ai_task(
     discover_external_ai_manifests()
     prof = AI_MODEL_PROFILES.get(profile) if profile else None
     eff_task = task
-    eff_pre = pre_stretch
-    eff_bg = target_bg
-    two_stage = False
+    eff_pre = bool(pre_stretch)
+    eff_bg = _validate_finite_float(target_bg, "target_bg")
+    two_stage = bool(two_stage_residual) if two_stage_residual is not None else False
     ext_onnx_path: str | None = None
     if prof is not None:
-        eff_task = str(prof.get("task", task or "starless"))
-        if not pre_stretch:
-            eff_pre = bool(prof.get("pre_stretch", False))
-        eff_bg = float(prof.get("target_bg", target_bg))
-        two_stage = bool(prof.get("two_stage_residual", False))
+        prof_task = str(prof.get("task", ""))
+        if not pinned_replay and prof_task and prof_task != "custom":
+            eff_task = prof_task
+        if not pinned_replay:
+            if not pre_stretch:
+                eff_pre = bool(prof.get("pre_stretch", False))
+            eff_bg = _validate_finite_float(prof.get("target_bg", target_bg), "target_bg")
+            if two_stage_residual is None:
+                two_stage = bool(prof.get("two_stage_residual", False))
         if prof.get("onnx_path"):
             ext_onnx_path = str(prof["onnx_path"])
+    _validate_finite_float(blend_amount, "blend_amount")
 
     eff_ts = int(tile_size) if tile_size is not None else int(prof.get("tile_size", 256) if prof else 256)
+    eff_tile_multiple = int(prof.get("tile_multiple", 1) if prof else 1)
     eff_ov = int(overlap) if overlap is not None else int(prof.get("overlap", 32) if prof else 32)
     eff_gm = int(guard_margin) if guard_margin is not None else int(prof.get("guard_margin", 0) if prof else 0)
     eff_auto_norm = bool(auto_linear_norm) if auto_linear_norm is not None else bool(prof.get("auto_linear_norm", False) if prof else False)
@@ -1718,35 +2140,139 @@ def run_ai_task(
         else str(prof.get("rgb_mode", "independent") if prof else "independent")
     )
     eff_domain_mode = str(domain_mode).strip().lower() if domain_mode else "auto"
-    eff_cond = (
-        [float(v) for v in cond_vec]
-        if cond_vec is not None
-        else (list(prof["default_cond"]) if prof and prof.get("default_cond") is not None else None)
-    )
+    if cond_vec is not None:
+        eff_cond = _validate_cond_vec(cond_vec)
+    elif (not pinned_replay) and prof and prof.get("default_cond") is not None:
+        eff_cond = list(prof["default_cond"])
+    else:
+        eff_cond = None
+    if eff_cond is not None and (not pinned_replay) and prof and prof.get("default_cond") is not None and len(eff_cond) < len(prof["default_cond"]):
+        eff_cond = eff_cond + [0.0] * (len(prof["default_cond"]) - len(eff_cond))
+    resolved_cond_input = list(eff_cond) if eff_cond is not None else None
     eff_cond_name = str(prof["cond_input_name"]) if prof and prof.get("cond_input_name") else None
     eff_psf_name = str(prof["psf_input_name"]) if prof and prof.get("psf_input_name") else None
     eff_prefer_coreml = prefer_coreml if (prof is None or "prefer_coreml_ep" not in prof) else bool(prof["prefer_coreml_ep"])
 
-    work = np.clip(data.astype(np.float32, copy=False), 0.0, 1.0)
+    resolved_common = {
+        "resolved_pre_stretch": bool(eff_pre),
+        "resolved_target_bg": float(eff_bg),
+        "resolved_auto_linear_norm": bool(eff_auto_norm),
+        "resolved_rgb_mode": eff_rgb_mode,
+        "resolved_domain_mode": eff_domain_mode,
+        "resolved_cond_input": resolved_cond_input,
+        "resolved_two_stage_residual": bool(two_stage),
+    }
+
+    raw_data = np.asarray(data, dtype=np.float32)
+    if raw_data.size == 0 or any(int(d) <= 0 for d in raw_data.shape):
+        raise ValueError(f"输入图像尺寸为空: {raw_data.shape}")
+    if not np.all(np.isfinite(raw_data)):
+        raise ValueError("输入图像包含非有限像素 (NaN/Inf)，无法执行 AI 推理")
+    work = np.clip(raw_data, 0.0, 1.0)
     mname = (model_name or "builtin").strip()
 
-    # Check native CoreML .mlpackage route (20-30x faster on Apple Silicon!)
+    def _matches_profile_cfg(resolved_path: Path, cfg: dict[str, Any]) -> bool:
+        sel_low = resolved_path.name.lower()
+        known_names: list[str] = []
+        for field in ("default_filename", "coreml_filename"):
+            val = str(cfg.get(field) or "").strip()
+            if val:
+                known_names.append(val)
+        if cfg.get("onnx_path"):
+            known_names.append(str(cfg["onnx_path"]))
+        for kname in known_names:
+            kbase = Path(kname).name
+            if sel_low == kbase.lower():
+                return True
+            kpath = Path(kname) if Path(kname).is_absolute() else (MODEL_DIR / kbase)
+            if kpath.exists():
+                try:
+                    if os.path.samefile(resolved_path, kpath):
+                        return True
+                except OSError:
+                    pass
+        return False
+
+    def _assert_model_profile_compatible(resolved_path: Path) -> None:
+        """Case-insensitive + inode-verified guard accepting a profile's own declared model (incl. shared-weight external presets)."""
+        if not profile or profile == "custom":
+            return
+        if prof is not None and _matches_profile_cfg(resolved_path, prof):
+            return
+        for other_key, other_cfg in AI_MODEL_PROFILES.items():
+            if other_key == profile:
+                continue
+            if _matches_profile_cfg(resolved_path, other_cfg):
+                raise ValueError(
+                    f"所选模型 {resolved_path.name} 属于预设 {other_key}，与当前预设 {profile} 不兼容；请切换到对应模型或将预设改为 custom。"
+                )
+
+    req_engine_norm = str(required_engine or "").strip().lower() or None
+    exp_replay_sha = str(expected_sha256 or "").strip().lower() or None
+
+    # Resolve saved external model path BEFORE CoreML/ONNX engine dispatch so external .mlpackage & .onnx replay seamlessly (P2-01)
+    if not force_fallback and resolved_model_path and Path(resolved_model_path).exists():
+        mname = str(resolved_model_path)
+
+    # Check native CoreML .mlpackage route (strict provenance manifest check — no fragile mtime heuristics)
     coreml_target: Path | None = None
-    if mname.lower().endswith(".mlpackage"):
-        cand_ml = Path(mname)
-        if not cand_ml.exists():
-            cand_ml = MODEL_DIR / Path(mname).name
-        if not cand_ml.exists():
-            raise FileNotFoundError(f"未找到 CoreML 模型包: {mname}")
-        coreml_target = cand_ml
-    elif prefer_coreml and ct is not None and prof and prof.get("coreml_filename"):
-        matches_profile_model = mname == "builtin" or Path(mname).name == str(prof.get("default_filename", ""))
-        if matches_profile_model:
+    coreml_provenance_status = "unverified_local_mlpackage"
+    coreml_stale_warning: str | None = None
+    if not force_fallback:
+        if mname.lower().endswith(".mlpackage"):
+            cand_ml = Path(mname)
+            if not cand_ml.exists():
+                sub_ml = _resolve_under_model_dir(mname)
+                if sub_ml is not None:
+                    cand_ml = sub_ml
+            if not cand_ml.exists():
+                raise FileNotFoundError(f"未找到 CoreML 模型包: {mname}")
+            _assert_model_profile_compatible(cand_ml)
+            coreml_target = cand_ml
+            exp_sha = _hub_sha_by_filename().get(str(prof.get("default_filename", "")), "") if prof else ""
+            if exp_sha and _coreml_matches_onnx_sha(cand_ml, exp_sha):
+                coreml_provenance_status = "verified_manifest"
+            else:
+                coreml_provenance_status = "explicit_unverified_mlpackage"
+        elif (
+            prefer_coreml
+            and req_engine_norm != "onnxruntime"
+            and ct is not None
+            and prof
+            and prof.get("coreml_filename")
+            and mname == "builtin"
+        ):
             cand_ml = MODEL_DIR / str(prof["coreml_filename"])
             if cand_ml.exists():
-                coreml_target = cand_ml
+                cand_onnx = MODEL_DIR / str(prof.get("default_filename", "")) if prof.get("default_filename") else None
+                exp_sha = _hub_sha_by_filename().get(cand_onnx.name, "") if cand_onnx is not None else ""
+                ml_verified = _coreml_matches_onnx_sha(cand_ml, exp_sha) if exp_sha else False
+                if cand_onnx is not None and cand_onnx.exists():
+                    onnx_is_current = bool(exp_sha and _file_sha256(cand_onnx) == exp_sha)
+                    if ml_verified:
+                        coreml_target = cand_ml
+                        coreml_provenance_status = "verified_manifest"
+                    elif onnx_is_current:
+                        coreml_stale_warning = (
+                            f"本地 CoreML 包 {cand_ml.name} 缺少与已校验 ONNX 权重匹配的来源清单 (astrolab_provenance.json)，"
+                            f"为避免旧版 CoreML 静默覆盖最新权重，本次已优先运行 SHA-256 校验通过的 {cand_onnx.name}。"
+                        )
+                    else:
+                        coreml_target = cand_ml
+                        coreml_provenance_status = "unverified_local_mlpackage"
+                else:
+                    coreml_target = cand_ml
+                    coreml_provenance_status = "verified_manifest" if ml_verified else "unverified_local_mlpackage"
+
+    if req_engine_norm == "coreml" and coreml_target is None:
+        raise FileNotFoundError(f"历史步骤锁定使用 CoreML 引擎，但本地未找到可用的 CoreML 模型包 ({profile or mname})")
 
     if coreml_target is not None:
+        pkg_sha = _coreml_package_sha256(coreml_target, use_cache=(exp_replay_sha is None))
+        if exp_replay_sha and pkg_sha != exp_replay_sha:
+            raise ValueError(
+                f"CoreML 模型包 {coreml_target.name} 内容摘要 ({pkg_sha[:12]}) 与历史记录 ({exp_replay_sha[:12]}) 不一致，已阻止静默换模型重放"
+            )
         cm_ts = int(tile_size) if tile_size is not None else int(prof.get("coreml_tile_size", 512) if prof else 512)
         cm_ov = int(overlap) if overlap is not None else int(prof.get("coreml_overlap", eff_ov) if prof else eff_ov)
         cm_gm = int(guard_margin) if guard_margin is not None else int(prof.get("coreml_guard_margin", eff_gm) if prof else eff_gm)
@@ -1767,29 +2293,62 @@ def run_ai_task(
             domain_mode=eff_domain_mode,
             psf_input_name=eff_psf_name,
             psf_map=psf_map,
+            tile_multiple=eff_tile_multiple,
+            content_sha=pkg_sha,
         )
         if two_stage:
             out_cm = _clean_stage2_micro_star_residuals(out_cm, work)
-        meta_cm["model_name"] = coreml_target.name
-        meta_cm["profile"] = profile or "custom"
+        # Re-verify .mlpackage digest post-load to detect concurrent mid-load tampering
+        post_pkg_sha = _coreml_package_sha256(coreml_target, use_cache=False)
+        if post_pkg_sha != pkg_sha:
+            raise RuntimeError(f"CoreML 模型包 {coreml_target.name} 在推理期间被并发修改，已中止提交")
+        cm_ref_name, cm_ext_path = _model_ref_info(coreml_target)
+        meta_cm["model_name"] = cm_ref_name
+        meta_cm["resolved_model_path"] = cm_ext_path
+        meta_cm["model_sha256"] = pkg_sha
+        meta_cm["coreml_provenance"] = coreml_provenance_status
+        meta_cm["profile"] = profile
         meta_cm["task"] = eff_task
         meta_cm["two_stage_residual"] = two_stage
         meta_cm["fallback_used"] = False
+        meta_cm.update(resolved_common)
+        if coreml_provenance_status != "verified_manifest":
+            meta_cm.setdefault("warnings", []).append(
+                f"CoreML 模型包 {coreml_target.name} 未携带匹配的 astrolab_provenance.json 来源校验清单，无法证明其与最新 ONNX 权重一致。"
+            )
         return out_cm, meta_cm
 
-    if ext_onnx_path and mname == "builtin" and Path(ext_onnx_path).exists():
-        mname = ext_onnx_path
-    elif mname == "builtin" and prof and prof.get("default_filename"):
-        cand_path = MODEL_DIR / str(prof["default_filename"])
-        if cand_path.exists():
-            mname = str(cand_path)
+    if not force_fallback:
+        if resolved_model_path and Path(resolved_model_path).exists():
+            mname = str(resolved_model_path)
+        elif ext_onnx_path and mname == "builtin" and Path(ext_onnx_path).exists():
+            mname = ext_onnx_path
+        elif mname == "builtin" and prof and prof.get("default_filename"):
+            cand_path = MODEL_DIR / str(prof["default_filename"])
+            if cand_path.exists():
+                mname = str(cand_path)
 
-    if mname and mname != "builtin":
+    if not force_fallback and mname and mname != "builtin":
         mpath = Path(mname)
+        if not mpath.exists() and ext_onnx_path and Path(ext_onnx_path).name.lower() == mpath.name.lower() and Path(ext_onnx_path).exists():
+            mpath = Path(ext_onnx_path)
         if not mpath.exists():
-            mpath = MODEL_DIR / Path(mname).name
+            sub_onnx = _resolve_under_model_dir(mname)
+            if sub_onnx is not None:
+                mpath = sub_onnx
         if not mpath.exists():
             raise FileNotFoundError(f"未找到 ONNX 模型: {mname}")
+        _assert_model_profile_compatible(mpath)
+        # Read immutable ONNX bytes once, hash those exact bytes, and feed them directly to ORT (eliminates TOCTOU)
+        try:
+            raw_onnx_bytes = mpath.read_bytes()
+        except OSError as exc:
+            raise RuntimeError(f"读取 ONNX 模型文件失败: {exc}") from exc
+        actual_sha = hashlib.sha256(raw_onnx_bytes).hexdigest().lower()
+        if exp_replay_sha and actual_sha != exp_replay_sha:
+            raise ValueError(
+                f"ONNX 模型 {mpath.name} SHA-256 ({actual_sha[:12]}) 与历史记录 ({exp_replay_sha[:12]}) 不一致，已阻止静默换模型重放"
+            )
         out_onnx, meta_onnx = run_onnx_tiled(
             work,
             mpath,
@@ -1808,16 +2367,23 @@ def run_ai_task(
             domain_mode=eff_domain_mode,
             psf_input_name=eff_psf_name,
             psf_map=psf_map,
+            tile_multiple=eff_tile_multiple,
+            content_sha=actual_sha,
+            model_bytes=raw_onnx_bytes,
         )
         if two_stage:
             out_onnx = _clean_stage2_micro_star_residuals(out_onnx, work)
-        actual_sha = _file_sha256(mpath)
-        meta_onnx["model_name"] = mpath.name
+        onnx_ref_name, onnx_ext_path = _model_ref_info(mpath)
+        meta_onnx["model_name"] = onnx_ref_name
+        meta_onnx["resolved_model_path"] = onnx_ext_path
         meta_onnx["model_sha256"] = actual_sha
-        meta_onnx["profile"] = profile or "custom"
+        meta_onnx["profile"] = profile
         meta_onnx["task"] = eff_task
         meta_onnx["two_stage_residual"] = two_stage
         meta_onnx["fallback_used"] = False
+        meta_onnx.update(resolved_common)
+        if coreml_stale_warning:
+            meta_onnx.setdefault("warnings", []).append(coreml_stale_warning)
         exp_sha = _hub_sha_by_filename().get(mpath.name, "")
         if exp_sha and actual_sha != exp_sha:
             meta_onnx["weight_outdated"] = True
@@ -1825,6 +2391,11 @@ def run_ai_task(
                 f"本地模型 {mpath.name} SHA-256 ({actual_sha[:12]}) 与最新仓库清单 ({exp_sha[:12]}) 不匹配，可能仍在运行旧版本权重，请重新下载更新。"
             )
         return out_onnx, meta_onnx
+
+    if not force_fallback and (exp_replay_sha or req_engine_norm in ("onnxruntime", "coreml")):
+        raise FileNotFoundError(
+            f"历史步骤所需的 AI 模型权重 ({mname}) 不可用，已阻止静默回退至内置算法"
+        )
 
     t_norm = (eff_task or "starless").lower()
     if t_norm == "deconv":
@@ -1845,11 +2416,12 @@ def run_ai_task(
         return blended_bxt, {
             "engine": "builtin_bxt_lite",
             "task": "deconv",
-            "profile": profile or "custom",
+            "profile": profile,
             "tiles_run": 1,
             "pre_stretch": False,
             "auto_linear_norm": bool(eff_auto_norm),
             "fallback_used": True,
+            **resolved_common,
             **bxt_meta,
         }
 
@@ -1882,13 +2454,14 @@ def run_ai_task(
     meta: dict[str, Any] = {
         "engine": "builtin_tiled",
         "task": t_norm,
-        "profile": profile or "custom",
+        "profile": profile,
         "tile_size": int(eff_ts),
         "overlap": int(eff_ov),
         "tiles_run": tiles_run,
         "pre_stretch": bool(eff_pre),
         "two_stage_residual": two_stage,
         "fallback_used": True,
+        **resolved_common,
     }
     if ps_params is not None:
         meta["pre_stretch_midtones"] = ps_params["midtones"]

@@ -11,7 +11,7 @@ from astropy.coordinates import SkyCoord
 import astropy.units as u
 from fastapi import APIRouter, File, Form, HTTPException, Query, UploadFile
 from fastapi.responses import Response
-from pydantic import BaseModel
+from pydantic import BaseModel, field_validator
 
 from backend.engine.accel import get_accel_info
 from backend.engine.advanced import (
@@ -137,10 +137,14 @@ def solve_doc_astrometry(req: AstrometrySolveRequest) -> dict[str, Any]:
         doc = workspace.get_doc(req.doc_id)
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
+    with doc.lock:
+        input_copy = doc.data.copy()
+        header_copy = dict(doc.header)
+        base_rev = doc.revision
     try:
         new_header, solve_info = solve_astrometry(
-            doc.data,
-            doc.header,
+            input_copy,
+            header_copy,
             object_hint=req.object_hint,
             ra_deg=req.ra_deg,
             dec_deg=req.dec_deg,
@@ -154,9 +158,14 @@ def solve_doc_astrometry(req: AstrometrySolveRequest) -> dict[str, Any]:
         )
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
-    doc.header = new_header
-    annotations = compute_annotations(doc.header, doc.width, doc.height)
-    return {"document": doc.summary(), "solve": solve_info, "annotations": annotations}
+    with doc.lock:
+        if doc.revision != base_rev:
+            raise HTTPException(status_code=409, detail="文档在天文解析期间被并发修改，已中止覆盖 WCS")
+        doc.header = new_header
+        doc.capture_current_wcs()
+        doc._bump_revision()
+        annotations = compute_annotations(doc.header, doc.width, doc.height)
+        return {"document": doc.summary(), "solve": solve_info, "annotations": annotations}
 
 
 @router.get("/astrometry/annotations/{doc_id}")
@@ -263,8 +272,10 @@ class BatchApplyRequest(BaseModel):
 
 @router.post("/batch/apply")
 def run_batch_container(req: BatchApplyRequest) -> dict[str, Any]:
-    """Apply a processing recipe sequence to multiple open documents in one batch container."""
+    """Apply a processing recipe sequence transactionally per document (staging all steps and honoring exported masks)."""
+    from backend.engine.ai_onnx import build_ai_replay_params
     from backend.engine.pipeline import apply_single_step
+    from backend.registry import get_process
 
     if not req.doc_ids:
         raise HTTPException(status_code=400, detail="请选择至少 1 个目标图像")
@@ -277,22 +288,103 @@ def run_batch_container(req: BatchApplyRequest) -> dict[str, Any]:
             doc = workspace.get_doc(did)
         except KeyError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
-        for step in req.steps:
-            op = str(step.get("op", ""))
-            params = step.get("params") or {}
-            out, meta = apply_single_step(doc.data, op, params)
-            workspace.apply_with_mask(
-                doc,
-                str(step.get("label") or op),
-                params,
-                out,
-                respect_mask=False,
-                op=op,
-                meta=meta,
+        from backend.engine.image_wcs import image_wcs
+        from backend.engine.pipeline import _recipe_needs_origin_fp, resolve_recipe_step_wcs_after, resolve_recipe_step_wcs_before
+        from backend.state import _has_any_celestial_wcs, _image_content_fingerprint, _wcs_chain_anchor_key
+
+        with doc.lock:
+            base_rev = doc.revision
+            cur = doc.data.copy()
+            base_hdr = dict(doc.header)
+            doc_ever_had_wcs = (
+                bool(doc.truncated_had_wcs)
+                or bool(doc.initial_has_wcs)
+                or any(_has_any_celestial_wcs(h.wcs, h._shape) for h in doc.history[: doc.history_index + 1])
             )
-        if doc.stf_enabled:
-            doc.refresh_auto_stf()
-        updated.append(doc.summary())
+            target_has_prior_geometry = bool(doc.history_truncated) or any(
+                h.enabled
+                and (
+                    h.op in ("geometry", "auto_crop")
+                    or h._shape[:2] != doc.history[0]._shape[:2]
+                    or h.pixel_transform is not None
+                    or h.invalidate_wcs
+                )
+                for h in doc.history[1 : doc.history_index + 1]
+            )
+
+        orig_wcs = image_wcs(base_hdr)
+        cur_wcs = dict(orig_wcs)
+        base_non_wcs = {k: v for k, v in base_hdr.items() if k not in orig_wcs}
+        init_shape = [int(cur.shape[0]), int(cur.shape[1])]
+        target_was_solved = _has_any_celestial_wcs(orig_wcs, tuple(init_shape)) or doc_ever_had_wcs
+        orig_fp = _image_content_fingerprint(cur) if _recipe_needs_origin_fp(req.steps) else None
+        chain_sigs: list[list[Any]] = []
+        staged: list[tuple[str, str, dict[str, Any], Any, dict[str, Any], dict[str, Any] | None, bool, str | None, dict[str, Any], dict[str, Any] | None, bool, tuple[dict[str, Any], list[Any]] | None, tuple[list[Any], dict[str, Any], dict[str, Any]] | None]] = []
+        try:
+            for step in req.steps:
+                op = get_process(str(step.get("op", ""))).id
+                params = dict(step.get("params") or {})
+                label = str(step.get("label") or op)
+                raw_ms = step.get("mask_spec")
+                if raw_ms is not None:
+                    if not isinstance(raw_ms, dict) or not raw_ms:
+                        raise ValueError(f"批量配方步骤「{label}」的 mask_spec 无效（必须为非空对象）")
+                    mask_spec = raw_ms
+                else:
+                    mask_spec = None
+                mask_inv = bool(step.get("mask_inverted", False))
+                run_params, step_cal_wcs, step_cal_tracks, step_cal_anchor = resolve_recipe_step_wcs_before(
+                    op, params, step, cur.shape, cur_wcs, base_non_wcs, init_shape, orig_wcs, chain_sigs,
+                    target_was_solved=target_was_solved,
+                    orig_fp=orig_fp,
+                    target_has_prior_geometry=target_has_prior_geometry,
+                )
+                out, meta = apply_single_step(cur, op, run_params, mask_spec=mask_spec, mask_inverted=mask_inv)
+                step_mask_digest = meta.pop("_applied_mask_digest", None)
+                applied_mask_spec = mask_spec if (mask_spec is not None and out.shape[:2] == cur.shape[:2]) else None
+                applied_mask_inv = mask_inv if applied_mask_spec is not None else False
+                cur_wcs, step_anchor = resolve_recipe_step_wcs_after(
+                    step, op, params, cur.shape, out.shape, cur_wcs, meta, bool(applied_mask_spec), init_shape, orig_wcs, chain_sigs,
+                    target_was_solved=target_was_solved,
+                    mask_digest=step_mask_digest,
+                    orig_fp=orig_fp,
+                    target_has_prior_geometry=target_has_prior_geometry,
+                )
+                commit_params = build_ai_replay_params(params, meta) if op == "ai_onnx" else params
+                staged.append((op, label, commit_params, out, meta, applied_mask_spec, applied_mask_inv, step_mask_digest, dict(cur_wcs), step_cal_wcs, step_cal_tracks, step_anchor, step_cal_anchor))
+                cur = out
+        except (ValueError, FileNotFoundError, RuntimeError) as exc:
+            raise HTTPException(status_code=400, detail=f"批量配方执行失败: {exc}") from exc
+
+        with doc.lock:
+            if doc.revision != base_rev:
+                raise HTTPException(status_code=409, detail="目标文档在批量处理期间被并发修改，已中止提交")
+            for op, label, commit_params, out, meta, mask_spec, mask_inv, step_mask_digest, step_wcs, step_cal_wcs, step_cal_tracks, step_anchor, step_cal_anchor in staged:
+                doc.push_history(
+                    label=label,
+                    params=commit_params,
+                    new_data=out,
+                    op=op,
+                    mask_inverted=mask_inv,
+                    mask_spec=mask_spec,
+                    mask_digest=step_mask_digest,
+                    meta=meta,
+                    wcs=step_wcs,
+                    calibration_wcs=step_cal_wcs,
+                    calibration_tracks_wcs=step_cal_tracks if step_cal_wcs is not None else None,
+                )
+                if step_anchor is not None:
+                    ent = doc.history[doc.history_index]
+                    ent.anchored_wcs = dict(step_anchor[0])
+                    ent.anchored_wcs_key = _wcs_chain_anchor_key(doc.history, doc.history_index)
+                if step_cal_anchor is not None:
+                    ent = doc.history[doc.history_index]
+                    ent.calibration_anchor_key = _wcs_chain_anchor_key(doc.history, doc.history_index - 1)
+                    ent.calibration_expected_input_wcs = dict(step_cal_anchor[1])
+                    ent.anchored_calibration_wcs = dict(step_cal_anchor[2])
+            if doc.stf_enabled:
+                doc.refresh_auto_stf()
+            updated.append(doc.summary())
     return {"documents": updated, "processed_count": len(updated)}
 
 
@@ -562,6 +654,25 @@ class AIRunRequest(BaseModel):
     domain_mode: str | None = None
     create_new: bool = False
 
+    @field_validator("blend_amount", "target_bg")
+    @classmethod
+    def _validate_finite_scalar(cls, v: float) -> float:
+        fv = float(v)
+        if not math.isfinite(fv) or abs(fv) > 3.4028234663852886e38:
+            raise ValueError("参数必须为有限 float32 数值")
+        return fv
+
+    @field_validator("cond_vec")
+    @classmethod
+    def _validate_finite_cond_vec(cls, v: list[float] | None) -> list[float] | None:
+        if v is None:
+            return None
+        for x in v:
+            fx = float(x)
+            if not math.isfinite(fx) or abs(fx) > 3.4028234663852886e38:
+                raise ValueError("cond_vec 必须仅包含有限 float32 数值 (禁止 NaN/Inf/溢出)")
+        return [float(x) for x in v]
+
 
 @router.delete("/ai/models/{model_name}")
 def delete_onnx_model_api(model_name: str) -> dict[str, Any]:
@@ -580,9 +691,17 @@ def run_ai_api(req: AIRunRequest) -> dict[str, Any]:
         doc = workspace.get_doc(req.doc_id)
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
+    with workspace.lock_with_mask(doc):
+        input_copy = doc.data.copy()
+        source_header = dict(doc.header)
+        base_name = doc.name
+        base_stf_enabled = bool(doc.stf_enabled)
+        base_stf_linked = bool(doc.stf_linked)
+        base_rev = doc.revision
+        base_mask_state = workspace.effective_mask_state(doc)
     try:
         out, info = run_ai_task(
-            doc.data,
+            input_copy,
             task=req.task,
             model_name=req.model_name,
             tile_size=req.tile_size,
@@ -601,27 +720,41 @@ def run_ai_api(req: AIRunRequest) -> dict[str, Any]:
     except Exception as exc:
         raise HTTPException(status_code=400, detail=f"AI 分块推理失败: {exc}") from exc
 
+    from backend.engine.ai_onnx import build_ai_replay_params
+
+    replay_params = build_ai_replay_params(req.model_dump(exclude={"doc_id", "create_new"}), info)
+    resolved_task = replay_params["task"]
+    resolved_model = replay_params["model_name"]
+
     if req.create_new:
-        base = doc.name.rsplit(".", 1)[0]
+        base = base_name.rsplit(".", 1)[0]
         nd = workspace.create_document(
-            f"{base}_AI_{req.task}.fits",
+            f"{base}_AI_{resolved_task}.fits",
             out,
-            header=dict(doc.header),
-            stf_enabled=doc.stf_enabled,
-            stf_linked=doc.stf_linked,
+            header=source_header,
+            stf_enabled=base_stf_enabled,
+            stf_linked=base_stf_linked,
         )
         return {"document": nd.summary(), "ai_info": info, "created_new": True}
 
-    workspace.apply_with_mask(
-        doc,
-        f"AI 推理 ({req.model_name}:{req.task})",
-        req.model_dump(exclude={"doc_id"}),
-        out,
-        op="ai_onnx" if req.model_name != "builtin" else "",
-    )
-    if doc.stf_enabled:
-        doc.refresh_auto_stf()
-    return {"document": doc.summary(), "ai_info": info, "created_new": False}
+    with workspace.lock_with_mask(doc):
+        if doc.revision != base_rev or workspace.effective_mask_state(doc) != base_mask_state:
+            raise HTTPException(
+                status_code=409,
+                detail=f"文档或关联蒙版在 AI 推理期间被并发修改 (rev {base_rev} -> {doc.revision})，已中止覆盖提交",
+            )
+        workspace.apply_with_mask(
+            doc,
+            f"AI 推理 ({resolved_model}:{resolved_task})",
+            replay_params,
+            out,
+            op="ai_onnx",
+            expected_revision=base_rev,
+            expected_mask_state=base_mask_state,
+        )
+        if doc.stf_enabled:
+            doc.refresh_auto_stf()
+        return {"document": doc.summary(), "ai_info": info, "created_new": False}
 
 
 class StarAlignRequest(BaseModel):
@@ -863,25 +996,33 @@ def run_spfc_api(req: SPFCRequest) -> dict[str, Any]:
         doc = workspace.get_doc(req.doc_id)
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
+    with workspace.lock_with_mask(doc):
+        inp = doc.data.copy()
+        hdr_copy = dict(doc.header)
+        base_rev = doc.revision
+        base_mask = workspace.effective_mask_state(doc)
     out, spfc_info = spfc_calibrate(
-        doc.data,
-        header=doc.header,
+        inp,
+        header=hdr_copy,
         white_ref=req.white_ref,
         sensor_profile=req.sensor_profile,
         bg_upper_limit=req.bg_upper_limit,
         target_flux_scale=req.target_flux_scale,
     )
-    doc.header.update(spfc_info.get("header_updates", {}))
-    workspace.apply_with_mask(
-        doc,
-        f"SPFC 光谱通量定标 ({spfc_info['calibration_mode']})",
-        req.model_dump(exclude={"doc_id"}),
-        out,
-        op="spfc",
-    )
-    if doc.stf_enabled:
-        doc.refresh_auto_stf()
-    return {"document": doc.summary(), "spfc": spfc_info}
+    with workspace.lock_with_mask(doc):
+        workspace.apply_with_mask(
+            doc,
+            f"SPFC 光谱通量定标 ({spfc_info['calibration_mode']})",
+            req.model_dump(exclude={"doc_id"}),
+            out,
+            op="spfc",
+            expected_revision=base_rev,
+            expected_mask_state=base_mask,
+        )
+        doc.header.update(spfc_info.get("header_updates", {}))
+        if doc.stf_enabled:
+            doc.refresh_auto_stf()
+        return {"document": doc.summary(), "spfc": spfc_info}
 
 
 @router.get("/mgc/surveys")
@@ -907,28 +1048,36 @@ def run_mgc_api(req: MGCRequest) -> dict[str, Any]:
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
 
+    with workspace.lock_with_mask(doc):
+        inp = doc.data.copy()
+        hdr_copy = dict(doc.header)
+        doc_w, doc_h = doc.width, doc.height
+        base_rev = doc.revision
+        base_mask = workspace.effective_mask_state(doc)
+
     ref_hdr: dict[str, Any] | None = None
     if req.reference_doc_id:
         try:
             ref_doc = workspace.get_doc(req.reference_doc_id)
         except KeyError as exc:
             raise HTTPException(status_code=404, detail=str(exc)) from exc
-        ref_arr = ref_doc.data
-        ref_hdr = dict(ref_doc.header)
-        ref_source = f"doc:{ref_doc.name}"
+        with ref_doc.lock:
+            ref_arr = ref_doc.data.copy()
+            ref_hdr = dict(ref_doc.header)
+            ref_source = f"doc:{ref_doc.name}"
     else:
         sv = req.survey or "dss2_color"
         try:
-            ref_arr, ref_hdr = fetch_hips_reference_survey(doc.header, doc.width, doc.height, survey=sv)
+            ref_arr, ref_hdr = fetch_hips_reference_survey(hdr_copy, doc_w, doc_h, survey=sv)
             ref_source = f"hips:{sv}"
         except Exception as exc:
             raise HTTPException(status_code=400, detail=str(exc)) from exc
 
     try:
         out, grad_vis, info = multiscale_gradient_correction(
-            doc.data,
+            inp,
             ref_arr,
-            target_header=doc.header,
+            target_header=hdr_copy,
             ref_header=ref_hdr,
             gradient_scale=req.gradient_scale,
             structure_separation=req.structure_separation,
@@ -939,14 +1088,18 @@ def run_mgc_api(req: MGCRequest) -> dict[str, Any]:
         raise HTTPException(status_code=400, detail=f"MGC 梯度提取失败: {exc}") from exc
 
     info["reference_source"] = ref_source
-    workspace.apply_with_mask(
-        doc,
-        f"MGC 参考巡天去光害 ({ref_source})",
-        req.model_dump(exclude={"doc_id"}),
-        out,
-    )
-    if doc.stf_enabled:
-        doc.refresh_auto_stf()
+    with workspace.lock_with_mask(doc):
+        workspace.apply_with_mask(
+            doc,
+            f"MGC 参考巡天去光害 ({ref_source})",
+            req.model_dump(exclude={"doc_id"}),
+            out,
+            expected_revision=base_rev,
+            expected_mask_state=base_mask,
+        )
+        if doc.stf_enabled:
+            doc.refresh_auto_stf()
+        doc_summary = doc.summary()
 
     grad_summary = None
     if req.create_gradient_doc:
@@ -960,7 +1113,7 @@ def run_mgc_api(req: MGCRequest) -> dict[str, Any]:
         )
         grad_summary = g_doc.summary()
 
-    return {"document": doc.summary(), "mgc_info": info, "gradient_doc": grad_summary}
+    return {"document": doc_summary, "mgc_info": info, "gradient_doc": grad_summary}
 
 
 class ContinuumBlendRequest(BaseModel):
@@ -981,10 +1134,15 @@ def run_continuum_blend_api(req: ContinuumBlendRequest) -> dict[str, Any]:
         ha_doc = workspace.get_doc(req.ha_doc_id)
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
+    rgb_inp, base_rev, base_mask = workspace.snapshot_for_mutation(rgb_doc)
+    with ha_doc.lock:
+        ha_inp = ha_doc.data.copy()
+        ha_hdr = dict(ha_doc.header)
+        ha_name = ha_doc.name
     try:
         out, ha_pure, info = continuum_subtract_blend(
-            rgb_doc.data,
-            ha_doc.data,
+            rgb_inp,
+            ha_inp,
             k_scale=req.k_scale,
             ha_boost=req.ha_boost,
             hb_ratio=req.hb_ratio,
@@ -994,28 +1152,32 @@ def run_continuum_blend_api(req: ContinuumBlendRequest) -> dict[str, Any]:
     except ValueError as exc:
         raise HTTPException(status_code=400, detail=str(exc)) from exc
 
-    workspace.apply_with_mask(
-        rgb_doc,
-        f"Ha 连续谱扣除与注入 (k={info['k_used']})",
-        req.model_dump(exclude={"rgb_doc_id"}),
-        out,
-    )
-    if rgb_doc.stf_enabled:
-        rgb_doc.refresh_auto_stf()
+    with workspace.lock_with_mask(rgb_doc):
+        workspace.apply_with_mask(
+            rgb_doc,
+            f"Ha 连续谱扣除与注入 (k={info['k_used']})",
+            req.model_dump(exclude={"rgb_doc_id"}),
+            out,
+            expected_revision=base_rev,
+            expected_mask_state=base_mask,
+        )
+        if rgb_doc.stf_enabled:
+            rgb_doc.refresh_auto_stf()
+        rgb_summary = rgb_doc.summary()
 
     pure_summary = None
     if req.create_ha_pure_doc:
-        base = ha_doc.name.rsplit(".", 1)[0]
+        base = ha_name.rsplit(".", 1)[0]
         p_doc = workspace.create_document(
             f"{base}_PureHa.fits",
             ha_pure,
-            header=dict(ha_doc.header),
+            header=ha_hdr,
             stf_enabled=True,
             stf_linked=True,
         )
         pure_summary = p_doc.summary()
 
-    return {"document": rgb_doc.summary(), "ha_pure_doc": pure_summary, "info": info}
+    return {"document": rgb_summary, "ha_pure_doc": pure_summary, "info": info}
 
 
 class ImageBlendRequest(BaseModel):
@@ -1035,34 +1197,47 @@ def run_image_blend_api(req: ImageBlendRequest) -> dict[str, Any]:
         top_doc = workspace.get_doc(req.blend_doc_id)
     except KeyError as exc:
         raise HTTPException(status_code=404, detail=str(exc)) from exc
+    with workspace.lock_with_mask(base_doc):
+        base_inp = base_doc.data.copy()
+        base_hdr = dict(base_doc.header)
+        base_name = base_doc.name
+        base_stf_en = bool(base_doc.stf_enabled)
+        base_stf_lk = bool(base_doc.stf_linked)
+        base_rev = base_doc.revision
+        base_mask = workspace.effective_mask_state(base_doc)
+    with top_doc.lock:
+        top_inp = top_doc.data.copy()
     out = blend_images(
-        base_doc.data,
-        top_doc.data,
+        base_inp,
+        top_inp,
         mode=req.mode,
         opacity=req.opacity,
         invert_top=req.invert_top,
         protect_bg=req.protect_bg,
     )
     if req.create_new:
-        bname = base_doc.name.rsplit(".", 1)[0]
+        bname = base_name.rsplit(".", 1)[0]
         nd = workspace.create_document(
             f"{bname}_Blend_{req.mode}.fits",
             out,
-            header=dict(base_doc.header),
-            stf_enabled=base_doc.stf_enabled,
-            stf_linked=base_doc.stf_linked,
+            header=base_hdr,
+            stf_enabled=base_stf_en,
+            stf_linked=base_stf_lk,
         )
         return {"document": nd.summary(), "created_new": True}
 
-    workspace.apply_with_mask(
-        base_doc,
-        f"ImageBlend ({req.mode} · {int(req.opacity * 100)}%)",
-        req.model_dump(exclude={"base_doc_id"}),
-        out,
-    )
-    if base_doc.stf_enabled:
-        base_doc.refresh_auto_stf()
-    return {"document": base_doc.summary(), "created_new": False}
+    with workspace.lock_with_mask(base_doc):
+        workspace.apply_with_mask(
+            base_doc,
+            f"ImageBlend ({req.mode} · {int(req.opacity * 100)}%)",
+            req.model_dump(exclude={"base_doc_id"}),
+            out,
+            expected_revision=base_rev,
+            expected_mask_state=base_mask,
+        )
+        if base_doc.stf_enabled:
+            base_doc.refresh_auto_stf()
+        return {"document": base_doc.summary(), "created_new": False}
 
 
 class StarProbeRequest(BaseModel):

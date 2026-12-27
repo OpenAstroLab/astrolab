@@ -140,6 +140,6 @@ def create_sky_ground_mask( data: np.ndarray, target: str = "sky", feather_px: f
 def rasterize_mask_spec( spec: dict[str, Any], shape: tuple[int, int], data: np.ndarray | None = None, ) -> np.ndarray
 ```
 
-> Deterministically rasterize a lightweight parametric/semantic mask descriptor to (H, W) float32.
+> Deterministically rasterize a lightweight parametric/semantic/inline-raster mask descriptor to (H, W) float32.
 
-[Source](../../../../../backend/engine/mask.py#L540-L594)
+[Source](../../../../../backend/engine/mask.py#L540-L633)

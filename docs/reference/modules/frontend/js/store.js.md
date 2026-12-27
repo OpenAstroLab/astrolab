@@ -16,7 +16,7 @@ getActiveDoc()
 upsertDocument(docSummary)
 ```
 
-[Source](../../../../../frontend/js/store.js#L109-L116)
+[Source](../../../../../frontend/js/store.js#L109-L123)
 
 ## `setOperationStatus`
 
@@ -24,7 +24,7 @@ upsertDocument(docSummary)
 function setOperationStatus(patch = {}, opts = {})
 ```
 
-[Source](../../../../../frontend/js/store.js#L130-L142)
+[Source](../../../../../frontend/js/store.js#L137-L149)
 
 ## `showToast`
 
@@ -32,4 +32,4 @@ function setOperationStatus(patch = {}, opts = {})
 function showToast(message, kind = "info")
 ```
 
-[Source](../../../../../frontend/js/store.js#L144-L154)
+[Source](../../../../../frontend/js/store.js#L151-L161)

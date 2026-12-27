@@ -542,9 +542,48 @@ def rasterize_mask_spec(
     shape: tuple[int, int],
     data: np.ndarray | None = None,
 ) -> np.ndarray:
-    """Deterministically rasterize a lightweight parametric/semantic mask descriptor to (H, W) float32."""
+    """Deterministically rasterize a lightweight parametric/semantic/inline-raster mask descriptor to (H, W) float32."""
     kind = str(spec.get("type") or spec.get("mode") or "linear_gradient").lower().strip()
     invert = bool(spec.get("invert", False))
+
+    if kind == "intersect":
+        raw_items = spec.get("masks")
+        if not isinstance(raw_items, list) or not raw_items:
+            raise ValueError("组合蒙版 intersect 缺少有效的 masks 列表")
+        acc = np.ones((int(shape[0]), int(shape[1])), dtype=np.float32)
+        for item in raw_items:
+            if not isinstance(item, dict) or not item:
+                raise ValueError("组合蒙版 intersect 包含无效子蒙版")
+            sub = rasterize_mask_spec(item, shape, data=data)
+            if bool(item.get("mask_inverted", False)):
+                sub = np.where(sub >= 1.0, 0.0, np.where(sub <= 0.0, 1.0, 1.0 - sub)).astype(np.float32)
+            acc *= np.clip(sub, 0.0, 1.0)
+        acc = np.clip(acc, 0.0, 1.0).astype(np.float32)
+        if invert:
+            acc = np.where(acc >= 1.0, 0.0, np.where(acc <= 0.0, 1.0, 1.0 - acc)).astype(np.float32)
+        return acc
+
+    if kind == "raster_inline":
+        import base64
+        import zlib
+
+        raw_shape = spec.get("shape")
+        b64 = spec.get("zlib_b64")
+        if not (isinstance(raw_shape, (list, tuple)) and len(raw_shape) == 2 and isinstance(b64, str) and b64):
+            raise ValueError("内联栅格蒙版格式无效")
+        mh, mw = int(raw_shape[0]), int(raw_shape[1])
+        if (mh, mw) != (int(shape[0]), int(shape[1])):
+            raise ValueError(f"内联栅格蒙版尺寸 ({mw}x{mh}) 与目标图像 ({shape[1]}x{shape[0]}) 不一致")
+        raw_bytes = zlib.decompress(base64.b64decode(b64.encode("ascii")))
+        if len(raw_bytes) != mh * mw * 4:
+            raise ValueError("内联栅格蒙版字节长度与尺寸不匹配")
+        m = np.frombuffer(raw_bytes, dtype="<f4").reshape((mh, mw)).astype(np.float32, copy=True)
+        if not np.all(np.isfinite(m)):
+            raise ValueError("内联栅格蒙版包含非有限像素 (NaN/Inf)，拒绝应用")
+        m = np.clip(m, 0.0, 1.0)
+        if invert:
+            m = np.where(m >= 1.0, 0.0, np.where(m <= 0.0, 1.0, 1.0 - m)).astype(np.float32)
+        return m
 
     if kind in ("linear", "linear_gradient", "gradient"):
         return create_linear_gradient_mask(

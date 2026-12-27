@@ -6,12 +6,12 @@
 [![Website](https://img.shields.io/badge/Website-GitHub%20Pages-0ea5e9.svg)](https://openastrolab.github.io/astrolab/)
 [![GitHub Wiki](https://img.shields.io/badge/Wiki-Documentation-8b5cf6.svg)](https://github.com/OpenAstroLab/astrolab/wiki)
 
-[Website](https://openastrolab.github.io/astrolab/) · [Tutorials (4, Chinese)](docs/tutorials/README.md) · [Documentation](docs/Documentation.md) · [GitHub Wiki](https://github.com/OpenAstroLab/astrolab/wiki) · [CLI Examples (35, Chinese)](docs/examples/README.md) · [Function Wiki (1,140)](docs/reference/README.md) · [`llms.txt`](llms.txt)
+[Website](https://openastrolab.github.io/astrolab/) · [Tutorials (4, Chinese)](docs/tutorials/README.md) · [Documentation](docs/Documentation.md) · [GitHub Wiki](https://github.com/OpenAstroLab/astrolab/wiki) · [CLI Examples (35, Chinese)](docs/examples/README.md) · [Function Wiki (1,428)](docs/reference/README.md) · [`llms.txt`](llms.txt)
 
 > **[中文](README.md)** | **English**  
 > **License**: [MIT License](LICENSE) · **Version**: `v11.6.0` · **Platform**: macOS Apple Silicon (`.dmg`, CI-verified) / Linux & Windows (Python Source Web + CLI)
 
-**AstroLab** is a full-pipeline **32-bit floating-point linear** astrophotography & camera RAW darkroom workstation. It combines **WBPP 3.0 multi-night calibration & disk-streaming stacking, SPCC/SPFC spectrophotometric calibration, OpenAstroAI v2.1.0 local ONNX/CoreML inference (Mono + RGB + spatially varying PSF), empirical PSF aberration restoration (`BXT-Lite`), 2D FFT periodic notch filtering, linear physical dehazing (`LinearDehaze`), widefield `Nightscape Pack` + sky-ground dual-stacking, `.SER` planetary lucky imaging**, and a **GPU-accelerated WebGL2 `RGBA16F` real-time preview**. Both the UI and the `./astrolab` CLI share the same **60** registered processes.
+**AstroLab** is a full-pipeline **32-bit floating-point linear** astrophotography & camera RAW darkroom workstation. It combines **WBPP 3.0 multi-night calibration & disk-streaming stacking, SPCC/SPFC spectrophotometric calibration, OpenAstroAI (v3.0/v2.1 per-model matrix) local ONNX/CoreML inference (Mono + RGB + spatially varying PSF), empirical PSF aberration restoration (`BXT-Lite`), 2D FFT periodic notch filtering, linear physical dehazing (`LinearDehaze`), widefield `Nightscape Pack` + sky-ground dual-stacking, `.SER` planetary lucky imaging**, and a **GPU-accelerated WebGL2 `RGBA16F` real-time preview**. Both the UI and the `./astrolab` CLI share the same **60** registered processes.
 
 ![AstroLab Darkroom UI](docs/images/astrolab_darkroom_ui.png)
 
@@ -25,20 +25,20 @@ Physical Dark Channel Prior + Fast Guided Filter scattering inversion in unstret
 
 ---
 
-## OpenAstroAI `v2.1.0` Local ONNX / CoreML Host
+## OpenAstroAI Local ONNX / CoreML Host (`v3.0.0` + `v2.1.0` Curated Matrix)
 
-AstroLab includes built-in host support for all five [OpenAstroAI v2.1.0](https://github.com/OpenAstroLab/OpenAstroAI/releases/tag/v2.1.0) FP32 ONNX weights (downloaded on demand with SHA-256 verification), supporting CoreML/CPU tiled inference, `linked` RGB color preservation, automatic 2D `psf_map` estimation, and low-SNR/pre-stretch safety guardrails:
+AstroLab includes built-in host support for all five [OpenAstroAI](https://github.com/OpenAstroLab/OpenAstroAI/releases) FP32 ONNX weights (downloaded on demand with SHA-256 verification) plus optional local Apple Silicon CoreML `.mlpackage` acceleration (with `astrolab_provenance.json` source-digest verification), supporting `linked` RGB color preservation, automatic 2D `psf_map` estimation, and low-SNR/pre-stretch/`co_gate` safety guardrails (`StarSep Mono` and `Deconv RGB+PSF` ship `v3.0.0`, while `Denoise` intentionally retains the two-control photometric `v2.1.0` checkpoint):
 
-| Model ID | Profile | Default Tile / Overlap / Guard | `--rgb-mode` | Default `--cond` | Capabilities & Guardrails |
-| :--- | :--- | :--- | :--- | :--- | :--- |
-| `openastroai_denoise_v1` | `openastroai_denoise` | `512 / 32 / 0` | `linked` | `[1.0, 0.65]` | Asinh denoise designed to preserve photometric consistency, pinpoint stars & dust |
-| `openastroai_starsep_rgb_v2` | `openastroai_starsep_rgb` | `512 / 96 / 0` | `linked` | `—` | **RGB recommended**: native 3-channel color-preserving star separation with floor clamp |
-| `openastroai_starsep_v1` | `openastroai_starsep` | `512 / 96 / 0` | `independent` | `—` | Mono/narrowband SHO star separation with noise-floor clamping |
-| `openastroai_deconv_rgb_v2` | `openastroai_deconv_rgb` | `640 / 256 / 96` | `linked` | `[1.0, 0.85, 0.65]` | **RGB recommended**: automatic 2D PSF field estimation & color deconvolution |
-| `openastroai_deconv_v1` | `openastroai_deconv` | `640 / 256 / 96` | `linked` | `[1.0, 0.85, 0.65]` | Mono spatially varying PSF deconvolution with low-SNR/pre-stretch damping |
+| Model ID | Profile | Pinned Release | Default Tile / Overlap / Guard | `--rgb-mode` | Default `--cond` | Capabilities & Guardrails |
+| :--- | :--- | :--- | :--- | :--- | :--- | :--- |
+| `openastroai_denoise_v1` | `openastroai_denoise` | `v2.1.0` | `512 / 32 / 0` | `linked` | `[1.0, 0.65]` | Two-control Asinh denoise preserving photometric consistency, pinpoint stars & dust |
+| `openastroai_starsep_rgb_v2` | `openastroai_starsep_rgb` | `v2.1.0` | `512 / 96 / 0` | `linked` | `—` | **RGB recommended**: native 3-channel color-preserving star separation with floor clamp |
+| `openastroai_starsep_v1` | `openastroai_starsep` | `v3.0.0` | `512 / 96 / 0` | `independent` | `—` | Mono/narrowband SHO 512 multi-scale star separation with reduced saturated-core residuals |
+| `openastroai_deconv_rgb_v2` | `openastroai_deconv_rgb` | `v3.0.0` | `640 / 256 / 96` | `linked` | `[1.0, 0.85, 0.65]` | **RGB recommended**: automatic 2D PSF field estimation, Correct-Only coma adapter & `co_gate` guard |
+| `openastroai_deconv_v1` | `openastroai_deconv` | `v2.1.0` | `640 / 256 / 96` | `linked` | `[1.0, 0.85, 0.65]` | Mono spatially varying PSF deconvolution with low-SNR/pre-stretch damping |
 
 ```bash
-# Download & SHA-256 verify all 5 OpenAstroAI v2.1.0 weights (shows outdated warning if local SHA mismatches)
+# Download & SHA-256 verify all 5 pinned OpenAstroAI weights (shows outdated warning if local SHA mismatches)
 ./astrolab ai-models download --all-openastroai
 
 # Linear deconv -> denoise -> extract additive stars -> MAS stretch -> recombine matching layers
@@ -89,18 +89,18 @@ py -3 -m venv .venv
 
 | Workflow | Summary | Guide (Chinese) |
 | :--- | :--- | :--- |
-| **1. Deep-Sky WBPP 3.0 + OpenAstroAI** | Calibration/stacking, blind WCS SPFC, OpenAstroAI `v2.1.0` deconv/denoise/starsep, `MAS` stretch & recombination | [deep-sky-wbpp-openastroai.md](docs/tutorials/deep-sky-wbpp-openastroai.md) |
+| **1. Deep-Sky WBPP 3.0 + OpenAstroAI** | Calibration/stacking, blind WCS SPFC, OpenAstroAI (`v3.0/v2.1`) deconv/denoise/starsep, `MAS` stretch & recombination | [deep-sky-wbpp-openastroai.md](docs/tutorials/deep-sky-wbpp-openastroai.md) |
 | **2. Widefield Milky Way & Nightscape** | `Nightscape Pack`, tracked sky+ground compositing & tripod `dual-stack` with auto cloudy-reference fallback | [nightscape-milkyway.md](docs/tutorials/nightscape-milkyway.md) |
 | **3. Planetary & Lunar Lucky Imaging** | `.ser`/`.avi`/`.mp4` sharpness ranking, AP multipoint grid alignment & wavelet sharpening | [planetary-lucky-imaging.md](docs/tutorials/planetary-lucky-imaging.md) |
 | **4. Camera RAW Darkroom & `LinearDehaze`** | 26 camera RAW formats, 3 decode strategies, EXIF readout & low-halo linear dehazing | [raw-linear-dehaze.md](docs/tutorials/raw-linear-dehaze.md) |
 
 ---
 
-## Core Capabilities (`v11.6.0` · 60 Processes / 35 CLI Commands / 1,140 Indexed Functions)
+## Core Capabilities (`v11.6.0` · 60 Processes / 35 CLI Commands / 1,428 Indexed Functions)
 
 - **32-bit Linear I/O & Apple Silicon SIMD**: FITS, XISF, 16/32-bit TIFF, and 26 camera RAW formats with 3 decode strategies (incl. 6×6 X-Trans); CI (`macos-15`) measured 42MP `LinearDehaze` in `0.963s` (`apple_neon_simd`), 4K `BXT-Lite` in `0.754s`, and Peak RSS `0.874 GB` across 3×42MP mmap stacks.
 - **Deep-Sky Calibration & Astrometry**: Disk-streaming WBPP 3.0 (`winsorized_sigma`, `esd`, `linear_fit`, `NSG`, `CFA Drizzle`, `WBPPFSCL`), hint-free Quad-Hash + TAN-SIP blind solver, offline `Gaia DR3 / XPSD` 35-band calibration, and time-series differential photometry (AAVSO/CSV).
-- **Local AI, Starscape & Planetary**: OpenAstroAI `v2.1.0` + `StarNet v2` / `GraXpert` / `CosmicClarity` ONNX host, continuous radial `BXT-Lite`, 2D FFT periodic notch filtering, `Nightscape Pack` (`widefield_defringe`, `round_edge_stars`, `thin_faint_stars`, `orton_dream_glow`), `nightscape dual-stack`, and `.SER` lucky imaging.
+- **Local AI, Starscape & Planetary**: OpenAstroAI (`v3.0/v2.1`) + anonymous A/B blind-test workbench + `StarNet v2` / `GraXpert` / `CosmicClarity` ONNX host, continuous radial `BXT-Lite`, 2D FFT periodic notch filtering, `Nightscape Pack` (`widefield_defringe`, `round_edge_stars`, `thin_faint_stars`, `orton_dream_glow`), `nightscape dual-stack`, and `.SER` lucky imaging.
 
 ---
 

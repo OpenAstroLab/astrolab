@@ -247,7 +247,7 @@ def measure_psf_moffat(data: np.ndarray, max_stars: int = 20) -> dict[str, Any]
 
 > Measure field-wide 2D elliptical Moffat PSF (FWHM, beta, tilt between center and corners).
 
-[Source](../../../../../backend/engine/denoise_sharpen.py#L580-L638) · [Call site in test_v5.py](../../../../../backend/tests/test_v5.py#L121)
+[Source](../../../../../backend/engine/denoise_sharpen.py#L580-L641) · [Call site in test_v5.py](../../../../../backend/tests/test_v5.py#L121)
 
 ## `spatially_variant_deconvolution`
 
@@ -257,7 +257,7 @@ def spatially_variant_deconvolution( data: np.ndarray, grid_n: int = 3, iteratio
 
 > Deconvolve over a grid_n x grid_n overlapping grid with per-tile Moffat PSF and cosine blending.
 
-[Source](../../../../../backend/engine/denoise_sharpen.py#L641-L702) · [Call site in test_v5.py](../../../../../backend/tests/test_v5.py#L123)
+[Source](../../../../../backend/engine/denoise_sharpen.py#L644-L705) · [Call site in test_v5.py](../../../../../backend/tests/test_v5.py#L123)
 
 ## `morphological_transform`
 
@@ -267,7 +267,7 @@ def morphological_transform( data: np.ndarray, operator: str = "erosion", radius
 
 > Morphological star/structure operator (erosion, dilation, opening, closing, median).
 
-[Source](../../../../../backend/engine/denoise_sharpen.py#L705-L741) · [Call site in test_v45.py](../../../../../backend/tests/test_v45.py#L64)
+[Source](../../../../../backend/engine/denoise_sharpen.py#L708-L744) · [Call site in test_v45.py](../../../../../backend/tests/test_v45.py#L64)
 
 ## `morphological_transform._apply_plane`
 
@@ -275,7 +275,7 @@ def morphological_transform( data: np.ndarray, operator: str = "erosion", radius
 def _apply_plane(p: np.ndarray) -> np.ndarray
 ```
 
-[Source](../../../../../backend/engine/denoise_sharpen.py#L721-L734)
+[Source](../../../../../backend/engine/denoise_sharpen.py#L724-L737)
 
 ## `acdnr_denoise`
 
@@ -285,7 +285,7 @@ def acdnr_denoise( data: np.ndarray, lum_sigma: float = 1.5, lum_amount: float =
 
 > Adaptive Contrast-Driven Noise Reduction (ACDNR) in luminance/chrominance space.
 
-[Source](../../../../../backend/engine/denoise_sharpen.py#L744-L780) · [Call site in test_v45.py](../../../../../backend/tests/test_v45.py#L71)
+[Source](../../../../../backend/engine/denoise_sharpen.py#L747-L783) · [Call site in test_v45.py](../../../../../backend/tests/test_v45.py#L71)
 
 ## `noise_evaluation`
 
@@ -295,7 +295,7 @@ def noise_evaluation(data: np.ndarray) -> dict[str, Any]
 
 > High-pass MAD noise estimator (NoiseEvaluation) reporting per-channel sigma and SNR (dB).
 
-[Source](../../../../../backend/engine/denoise_sharpen.py#L783-L813) · [Call site in test_v45.py](../../../../../backend/tests/test_v45.py#L70)
+[Source](../../../../../backend/engine/denoise_sharpen.py#L786-L824) · [Call site in test_v45.py](../../../../../backend/tests/test_v45.py#L70)
 
 ## `noise_evaluation._plane_sigma`
 
@@ -303,7 +303,7 @@ def noise_evaluation(data: np.ndarray) -> dict[str, Any]
 def _plane_sigma(plane: np.ndarray) -> float
 ```
 
-[Source](../../../../../backend/engine/denoise_sharpen.py#L789-L794)
+[Source](../../../../../backend/engine/denoise_sharpen.py#L792-L797)
 
 ## `multiscale_tgv_denoise`
 
@@ -313,7 +313,7 @@ def multiscale_tgv_denoise( data: np.ndarray, n_scales: int = 4, strength: float
 
 > PixInsight 1.9.6 MultiscaleTGVDenoise: Chambolle TV regularization across a trous wavelet scales with gradient edge protection.
 
-[Source](../../../../../backend/engine/denoise_sharpen.py#L816-L878) · [Call site in test_v8.py](../../../../../backend/tests/test_v8.py#L76)
+[Source](../../../../../backend/engine/denoise_sharpen.py#L827-L889) · [Call site in test_v8.py](../../../../../backend/tests/test_v8.py#L76)
 
 ## `multiscale_tgv_denoise._tv_plane`
 
@@ -321,7 +321,7 @@ def multiscale_tgv_denoise( data: np.ndarray, n_scales: int = 4, strength: float
 def _tv_plane(pl: np.ndarray, wt: float) -> np.ndarray
 ```
 
-[Source](../../../../../backend/engine/denoise_sharpen.py#L837-L841)
+[Source](../../../../../backend/engine/denoise_sharpen.py#L848-L852)
 
 ## `multiscale_tgv_denoise._mstgv_plane`
 
@@ -329,4 +329,4 @@ def _tv_plane(pl: np.ndarray, wt: float) -> np.ndarray
 def _mstgv_plane(plane: np.ndarray, base_wt: float) -> np.ndarray
 ```
 
-[Source](../../../../../backend/engine/denoise_sharpen.py#L843-L867)
+[Source](../../../../../backend/engine/denoise_sharpen.py#L854-L878)

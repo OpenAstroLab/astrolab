@@ -12,5 +12,7 @@ models/*.mlpackage/
 dist/
 *.app/
 data/*.sqlite*
+data/blindtest/
+data/blindtest_sessions/
 exports/
 samples_cache/

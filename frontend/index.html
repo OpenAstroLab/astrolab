@@ -5,8 +5,8 @@
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
   <meta name="description" content="AstroLab 是 32-bit 线性天文摄影工作台，支持 FITS、RAW、WBPP 校准叠加、WCS 解算和可重放处理配方。" />
   <title>AstroLab v11.6 — macOS 天文摄影专业暗房</title>
-  <link rel="stylesheet" href="/styles.css?v=canvas-shell-1" />
-  <link rel="stylesheet" href="/canvas_shell.css?v=canvas-shell-1" />
+  <link rel="stylesheet" href="/styles.css?v=v116-bt1" />
+  <link rel="stylesheet" href="/canvas_shell.css?v=v116-bt1" />
 </head>
 <body>
   <div id="app" class="app-shell">
@@ -755,7 +755,9 @@
                 <input id="bt-export-full" type="checkbox" />
                 <span>同时打包完整 32-bit FITS（否则仅导出 ROI + 64px 上下文）</span>
               </label>
-              <button id="btn-bt-export-case" type="button" class="btn btn-amber" style="width:100%;justify-content:center;">导出失败案例包 (.zip)</button>
+              <button id="btn-bt-export-case" type="button" class="btn btn-amber" style="width:100%;justify-content:center;" disabled>导出失败案例包 (.zip)</button>
+              <div id="bt-export-hint" class="muted" style="font-size:11px;margin-top:4px;">完成匿名投票并勾选授权后可导出</div>
+              <div id="bt-export-link-wrap" class="hidden" style="margin-top:4px;font-size:11px;"></div>
             </div>
           </div>
 
@@ -782,6 +784,10 @@
               <option value="linear">线性</option>
             </select>
             <div id="bt-diff-gain-wrap" class="bt-inline-ctrl hidden">
+              <select id="bt-diff-mode" class="bt-mini-select" title="差分渲染模式">
+                <option value="luminance" selected>亮度差分</option>
+                <option value="chromatic">色差残差</option>
+              </select>
               <span>增益</span>
               <input id="bt-diff-gain" type="range" min="1" max="30" step="1" value="8" />
               <span id="bt-diff-gain-val" class="mono">8×</span>
@@ -791,11 +797,11 @@
               <input id="bt-split-pos" type="range" min="5" max="95" step="1" value="50" />
             </div>
             <button id="btn-bt-blink-swap" type="button" class="mini-btn hidden">切换 L/R (Space)</button>
-            <div class="bt-btn-group">
+            <div class="bt-btn-group" title="基于预览图 (≤1600px) 的缩放倍率">
               <button type="button" class="mini-btn" data-bt-zoom="fit">适配</button>
-              <button type="button" class="mini-btn" data-bt-zoom="1">100%</button>
-              <button type="button" class="mini-btn" data-bt-zoom="2">200%</button>
-              <button type="button" class="mini-btn" data-bt-zoom="4">400%</button>
+              <button type="button" class="mini-btn" data-bt-zoom="1">预览1×</button>
+              <button type="button" class="mini-btn" data-bt-zoom="2">预览2×</button>
+              <button type="button" class="mini-btn" data-bt-zoom="4">预览4×</button>
             </div>
             <button id="btn-bt-roi-mode" type="button" class="mini-btn">框选失败 ROI</button>
           </div>
@@ -817,7 +823,9 @@
             <div id="bt-single-stage" class="bt-pane bt-single-stage hidden">
               <div id="bt-single-label" class="bt-pane-badge">视图</div>
               <img id="bt-single-img-base" class="bt-img" alt="Base View" draggable="false" />
-              <img id="bt-single-img-top" class="bt-img bt-img-top hidden" alt="Split Top View" draggable="false" />
+              <div id="bt-split-clip" class="bt-split-clip hidden">
+                <img id="bt-single-img-top" class="bt-img" alt="Split Top View" draggable="false" />
+              </div>
               <div id="bt-split-divider" class="bt-split-divider hidden"></div>
               <canvas id="bt-overlay-single" class="bt-overlay"></canvas>
             </div>
@@ -1003,6 +1011,6 @@
 
   <div id="toast-container" class="toast-container"></div>
 
-  <script type="module" src="/js/app.js?v=canvas-shell-1"></script>
+  <script type="module" src="/js/app.js?v=v116-bt1"></script>
 </body>
 </html>

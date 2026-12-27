@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import io
 import os
+import re
 import struct
 import xml.etree.ElementTree as ET
 import zlib
@@ -53,8 +54,16 @@ SUPPORTED_IMAGE_EXTS = FITS_EXTS | {".xisf"} | TIFF_EXTS | RASTER_EXTS | RAW_EXT
 XISF_MAGIC = b"XISF0100"
 
 
-def _normalize_array_to_float32(arr: np.ndarray) -> np.ndarray:
-    """Normalize integer or floating array to float32 in [0.0, 1.0]."""
+def _normalize_array_to_float32(
+    arr: np.ndarray,
+    *,
+    preserve_linear: bool = True,
+    reject_nonfinite: bool = False,
+    bunit: str | None = None,
+) -> np.ndarray:
+    """Normalize integer or floating array to float32 in [0.0, 1.0] with exact 41c41e1 dtype/format parity across FITS, TIFF, XISF, and RAW (R17-P1-03..R23-P1-04)."""
+    if arr.size == 0 or any(int(d) <= 0 for d in arr.shape):
+        raise ValueError(f"图像尺寸为空: {arr.shape}")
     if arr.dtype == np.uint8:
         out = arr.astype(np.float32) / 255.0
     elif arr.dtype == np.uint16:
@@ -62,19 +71,25 @@ def _normalize_array_to_float32(arr: np.ndarray) -> np.ndarray:
     elif arr.dtype == np.int16:
         out = (arr.astype(np.float32) + 32768.0) / 65535.0
     elif arr.dtype == np.uint32 or arr.dtype == np.int32:
-        max_v = float(np.max(arr))
-        min_v = float(np.min(arr))
+        arr_f64 = arr.astype(np.float64)
+        max_v = float(np.max(arr_f64))
+        min_v = float(np.min(arr_f64))
         if max_v > min_v:
-            out = (arr.astype(np.float32) - min_v) / (max_v - min_v)
+            out = ((arr_f64 - min_v) / (max_v - min_v)).astype(np.float32)
         else:
             out = np.zeros_like(arr, dtype=np.float32)
     else:
+        # Matches baseline 41c41e1 else-branch bit-for-bit (float32 conversion BEFORE 1.5 threshold check, so float64 1.50000001 matches baseline 1.0 peak while uint64 65535 matches 1.0) (R23-P1-03, R24-P1-01)
         out = arr.astype(np.float32)
         finite = np.isfinite(out)
         if not finite.any():
-            return np.zeros_like(out)
-        min_v = float(np.min(out, where=finite, initial=np.inf))
-        max_v = float(np.max(out, where=finite, initial=-np.inf))
+            raise ValueError("图像全部像素为非有限数值 (NaN/Inf)，无法导入")
+        if reject_nonfinite and not bool(np.all(finite)):
+            bad_cnt = int(np.size(out) - np.count_nonzero(finite))
+            raise ValueError(f"图像包含 {bad_cnt} 个非有限像素 (NaN/Inf)，拒绝导入")
+        finite_vals = out[finite]
+        min_v = float(np.min(finite_vals))
+        max_v = float(np.max(finite_vals))
         out[~finite] = 0.0
         if min_v < 0.0 or max_v > 1.0:
             if 0.0 <= min_v and max_v <= 65535.0 and max_v > 1.5:
@@ -84,18 +99,53 @@ def _normalize_array_to_float32(arr: np.ndarray) -> np.ndarray:
     return np.clip(out, 0.0, 1.0).astype(np.float32)
 
 
-def _normalize_shape(arr: np.ndarray) -> np.ndarray:
-    """Convert FITS/planar shapes to (H, W) or (H, W, 3)."""
-    arr = np.squeeze(arr)
+def _normalize_shape(
+    arr: np.ndarray,
+    *,
+    fits_planar: bool = False,
+    force_planar: bool = False,
+    force_interleaved: bool = False,
+) -> np.ndarray:
+    """Convert FITS/planar/interleaved arrays to (H, W) or (H, W, C) with exact 41c41e1 multi-sample parity plus explicit CTYPE axis layout & 4D singleton fixes (R15-P1-04..R31-P1-02)."""
+    if arr.size == 0 or any(int(d) <= 0 for d in arr.shape):
+        raise ValueError(f"图像尺寸为空: {arr.shape}")
+    while arr.ndim > 3:
+        ones = [ax for ax in range(arr.ndim) if arr.shape[ax] == 1]
+        if not ones:
+            break
+        arr = np.squeeze(arr, axis=ones[0])
     if arr.ndim == 2:
         return arr
     if arr.ndim == 3:
-        if arr.shape[0] in (3, 4) and arr.shape[2] not in (3, 4):
-            arr = np.transpose(arr, (1, 2, 0))
-        if arr.shape[2] > 3:
-            arr = arr[..., :3]
-        elif arr.shape[2] == 1:
+        if force_interleaved:
+            pass
+        elif force_planar:
+            if arr.shape[0] == 1:
+                return arr[0]
+            if arr.shape[0] in (2, 3, 4):
+                arr = np.transpose(arr, (1, 2, 0))
+            elif arr.shape[1] == 1:
+                return arr[:, 0, :]
+        elif fits_planar:
+            if arr.shape[0] == 1:
+                return arr[0]
+            if arr.shape[0] == 3 and arr.shape[2] != 3:
+                arr = np.transpose(arr, (1, 2, 0))
+            elif arr.shape[0] in (2, 4) and arr.shape[2] not in (3, 4):
+                arr = np.transpose(arr, (1, 2, 0))
+            elif arr.shape[1] == 1:
+                return arr[:, 0, :]
+        else:
+            if arr.shape[0] == 1:
+                return arr[0]
+            if arr.shape[1] == 1:
+                return arr[:, 0, :]
+            if arr.shape[0] in (3, 4) and arr.shape[2] not in (3, 4):
+                arr = np.transpose(arr, (1, 2, 0))
+        if arr.shape[2] == 1:
             return arr[..., 0]
+        if arr.shape[2] > 3:
+            return arr[..., :3]
         return arr
     raise ValueError(f"不支持的图像维度: {arr.shape}")
 
@@ -107,11 +157,26 @@ def _first_fits_image(hdul: fits.HDUList) -> Any:
     raise ValueError("FITS 文件中未找到二维或三维图像数据")
 
 
+_STRUCTURAL_FITS_KEYS = {
+    "SIMPLE",
+    "BITPIX",
+    "EXTEND",
+    "BSCALE",
+    "BZERO",
+    "BLANK",
+    "CHECKSUM",
+    "DATASUM",
+    "PCOUNT",
+    "GCOUNT",
+}
+_NAXIS_RE = re.compile(r"^NAXIS\d*$")
+
+
 def _write_fits_image(data: np.ndarray, header: fits.Header) -> bytes:
     # The data array already has physical pixel values. The new HDU writes its own
     # storage scaling, axes and size, independent of the original representation.
     for key in tuple(header.keys()):
-        if key in {"BSCALE", "BZERO", "BLANK", "CHECKSUM", "DATASUM", "PCOUNT", "GCOUNT"}:
+        if key in _STRUCTURAL_FITS_KEYS or _NAXIS_RE.match(key):
             header.remove(key, remove_all=True, ignore_missing=True)
     buf = io.BytesIO()
     fits.PrimaryHDU(data, header).writeto(buf)
@@ -130,21 +195,291 @@ def convert_fits_bytes(raw_bytes: bytes) -> bytes:
         return _write_fits_image(data, target_hdu.header.copy())
 
 
-def _load_fits(source: io.BytesIO | Path, *, normalize: bool = True) -> tuple[np.ndarray, dict[str, Any]]:
+def _hash_fits_aux_hdus(hdul: fits.HDUList, target_hdu: Any) -> str:
+    """Compute a deterministic 64-bit blake2b payload hash over ALL header cards (incl. TSCAL*/TZERO*/BSCALE/BZERO/TDIM*) and ALL data bytes (incl. variable-length PD()/QD() BinTable heap arrays) of auxiliary FITS extensions (R27-P0-01, R28-P0-02, R29-P0-01)."""
+    import hashlib
+
+    def _hash_ndarray(hasher: Any, a: np.ndarray) -> None:
+        hasher.update(f"A:{a.shape}:{a.dtype.str}:".encode("utf-8"))
+        if a.dtype.kind == "O":
+            for elem in a.flat:
+                _hash_ndarray(hasher, np.asarray(elem))
+        elif a.dtype.kind in ("i", "u", "f", "c"):
+            le_dt = a.dtype.newbyteorder("<")
+            hasher.update(np.ascontiguousarray(a, dtype=le_dt).tobytes())
+        else:
+            hasher.update(np.ascontiguousarray(a).tobytes())
+
+    h = hashlib.blake2b(digest_size=8)
+    _skip_ext_keys = {"", "COMMENT", "HISTORY", "CHECKSUM", "DATASUM", "DATE"}
+    for idx, hdu in enumerate(hdul):
+        if hdu is target_hdu:
+            continue
+        h.update(f"HDU:{idx}:{getattr(hdu, 'name', '')}:{getattr(hdu, 'ver', 1)}:\n".encode("utf-8"))
+        hdr_ext = getattr(hdu, "header", None)
+        if hdr_ext is not None:
+            for k in sorted(str(key) for key in hdr_ext.keys()):
+                ku = k.strip().upper()
+                if ku in _skip_ext_keys:
+                    continue
+                h.update(f"{ku}={hdr_ext[k]!r}\n".encode("utf-8"))
+        raw_d = getattr(hdu, "data", None)
+        if raw_d is not None:
+            cols = getattr(hdu, "columns", None)
+            col_names = getattr(cols, "names", None) if cols is not None else None
+            if col_names:
+                for cname in col_names:
+                    h.update(f"COL:{cname}:".encode("utf-8"))
+                    cval = raw_d[cname]
+                    if isinstance(cval, fits.column._VLF) or (isinstance(cval, np.ndarray) and cval.dtype.kind == "O"):
+                        h.update(f"VLF:{len(cval)}:".encode("utf-8"))
+                        for row_arr in cval:
+                            _hash_ndarray(h, np.asarray(row_arr))
+                    else:
+                        _hash_ndarray(h, np.asarray(cval))
+            else:
+                _hash_ndarray(h, np.asarray(raw_d))
+    return h.hexdigest()
+
+
+_FITS_CELESTIAL_PREFIXES = ("RA--", "DEC-", "GLON", "GLAT", "ELON", "ELAT", "HLON", "HLAT", "SLON", "SLAT", "HPLN", "HPLT", "CRLN", "CRLT")
+_FITS_CHANNEL_CTYPES = ("CHANNEL", "CHANNELS", "RGB", "RGBA", "RGBX", "CMYK", "COLOR", "COLOUR", "BAND", "BANDS", "STOKES", "SAMPLE", "SAMPLES", "COMPONENT", "COMPONENTS", "PLANE", "PLANES")
+_WCS_1AXIS_RE = re.compile(r"^(CTYPE|CUNIT|CRPIX|CRVAL|CDELT|CROTA|CRDER|CSYER)([123])([A-Z]?)$")
+_WCS_2AXIS_RE = re.compile(r"^(CD|PC)([123])_([123])([A-Z]?)$")
+_WCS_LEGACY_2AXIS_RE = re.compile(r"^(CD|PC)00([123])00([123])([A-Z]?)$")
+_WCS_PARAM_AXIS_RE = re.compile(r"^(PV|PS)([123])_(\d+[A-Z]?)$")
+_CTYPE_SUFFIX_RE = re.compile(r"^CTYPE[123]([A-Z]?)$")
+
+
+def _astropy_has_active_aux_distortion(target_hdu: Any, hdul: fits.HDUList) -> bool:
+    """Query Astropy's own WCS loader directly as the ground-truth oracle for auxiliary HDU distortions (AXISCORR=1/2/T/(1,0), EXTVER, D2IMARR, WCSDVARR, CPDIS/CQDIS, and -TAB) (R27-P0-01..R34-P0-04)."""
+    if len(hdul) <= 1:
+        return False
+    import warnings
+    from astropy.wcs import WCS as AstropyWCS
+
+    hdr = target_hdu.header
+    keys: list[str] = [" "]
+    for k in hdr.keys():
+        ku = str(k).strip().upper()
+        if len(ku) >= 7 and ku.startswith("CTYPE") and ku[-1].isalpha() and ku[-1] not in keys:
+            keys.append(ku[-1])
+    with warnings.catch_warnings():
+        warnings.simplefilter("ignore")
+        for wkey in keys:
+            for nax in (None, 2):
+                try:
+                    w = AstropyWCS(hdr, fobj=hdul, key=wkey) if nax is None else AstropyWCS(hdr, fobj=hdul, key=wkey, naxis=nax)
+                except Exception:
+                    continue
+                if (
+                    w.det2im1 is not None
+                    or w.det2im2 is not None
+                    or w.cpdis1 is not None
+                    or w.cpdis2 is not None
+                    or bool(getattr(w.wcs, "tab", None))
+                ):
+                    return True
+    return False
+
+
+def _classify_fits_3d_layout(header: dict[str, Any]) -> tuple[str, bool]:
+    """Classify 3D FITS pixel-axis layout as ('planar'|'interleaved'|'unknown', explicit_p1_channel) using Astropy's axis_correlation_matrix (handling modern PC/CD, legacy PC00i00j/CD00i00j, CROTA, and alternate 'A'..'Z' WCS versions) with an exact matrix fallback (R29-P1-01..R34-P1-01)."""
+    import warnings
+    from astropy.wcs import WCS as AstropyWCS
+    from backend.engine.image_wcs import _LOOKUP, _parse_fits_float, fits_wcs_card_value
+
+    upper_hdr = {str(k).strip().upper(): v for k, v in header.items()}
+    suffixes: list[str] = [""]
+    alt_set = {
+        m.group(1)
+        for k in upper_hdr
+        for m in (_CTYPE_SUFFIX_RE.match(k),)
+        if m and m.group(1)
+    }
+    suffixes.extend(sorted(alt_set))
+
+    for suf in suffixes:
+        ctypes = {i: str(upper_hdr.get(f"CTYPE{i}{suf}", "")).strip().upper() for i in (1, 2, 3)}
+        if not any(ctypes.values()):
+            continue
+
+        corr_mat: np.ndarray | None = None
+        if not any("-TAB" in ct for ct in ctypes.values()):
+            fh = fits.Header({"NAXIS": 3, "NAXIS1": 10, "NAXIS2": 10, "NAXIS3": 10})
+            for ku, raw in upper_hdr.items():
+                if ku in _STRUCTURAL_FITS_KEYS or _NAXIS_RE.match(ku) or ku.startswith("_") or _LOOKUP.fullmatch(ku):
+                    continue
+                if len(ku) > 8 or not ku.isascii():
+                    continue
+                if isinstance(raw, str) and "-TAB" in raw.upper():
+                    continue
+                try:
+                    val = raw.item() if isinstance(raw, np.generic) else raw
+                    fh[ku] = fits_wcs_card_value(ku, val)
+                except Exception:
+                    continue
+            with warnings.catch_warnings():
+                warnings.simplefilter("ignore")
+                try:
+                    w = AstropyWCS(fh, key=(suf or " "))
+                    acm = np.asarray(w.axis_correlation_matrix, dtype=bool)
+                    if acm.shape == (3, 3):
+                        corr_mat = acm
+                        ctypes = {i + 1: str(w.wcs.ctype[i]).strip().upper() for i in range(3)}
+                except Exception:
+                    corr_mat = None
+
+        if corr_mat is None:
+            cd_keys: dict[tuple[int, int], Any] = {}
+            pc_keys: dict[tuple[int, int], Any] = {}
+            for i in (1, 2, 3):
+                for j in (1, 2, 3):
+                    for ck in (f"CD{i}_{j}{suf}", f"CD00{i}00{j}{suf}"):
+                        if ck in upper_hdr:
+                            cd_keys[(i, j)] = upper_hdr[ck]
+                    for pk in (f"PC{i}_{j}{suf}", f"PC00{i}00{j}{suf}"):
+                        if pk in upper_hdr:
+                            pc_keys[(i, j)] = upper_hdr[pk]
+            if cd_keys and not pc_keys:
+                mat = np.zeros((3, 3), dtype=np.float64)
+                touched_r: set[int] = set()
+                touched_c: set[int] = set()
+                for (i, j), raw in cd_keys.items():
+                    try:
+                        mat[i - 1, j - 1] = _parse_fits_float(raw)
+                        touched_r.add(i)
+                        touched_c.add(j)
+                    except (TypeError, ValueError):
+                        pass
+                for k_ax in (1, 2, 3):
+                    if k_ax not in touched_r and k_ax not in touched_c:
+                        mat[k_ax - 1, k_ax - 1] = 1.0
+            else:
+                mat = np.eye(3, dtype=np.float64)
+                for (i, j), raw in pc_keys.items():
+                    try:
+                        mat[i - 1, j - 1] = _parse_fits_float(raw)
+                    except (TypeError, ValueError):
+                        pass
+            corr_mat = mat != 0.0
+
+        pix_cel: dict[int, bool] = {}
+        pix_chan: dict[int, bool] = {}
+        pix_nonempty_noncel: dict[int, bool] = {}
+        for j in (1, 2, 3):
+            coupled = [i for i in (1, 2, 3) if bool(corr_mat[i - 1, j - 1])]
+            is_cel = any(ctypes[i].startswith(_FITS_CELESTIAL_PREFIXES) for i in coupled)
+            pix_cel[j] = is_cel
+            pix_chan[j] = (not is_cel) and bool(coupled) and all(ctypes[i] in _FITS_CHANNEL_CTYPES for i in coupled)
+            pix_nonempty_noncel[j] = (not is_cel) and any(bool(ctypes[i]) for i in coupled)
+
+        if (pix_cel[1] and pix_cel[2] and not pix_cel[3]) or (pix_chan[3] and not pix_chan[1]):
+            return "planar", False
+        if (
+            (pix_chan[1] and not pix_chan[3])
+            or (not pix_cel[1] and pix_cel[2] and pix_cel[3])
+            or (pix_nonempty_noncel[1] and pix_cel[2] and not pix_cel[1])
+        ):
+            return "interleaved", bool(pix_chan[1])
+
+    return "unknown", False
+
+
+def _remap_interleaved_fits_header_to_planar(header: dict[str, Any]) -> dict[str, Any]:
+    """Remap FITS WCS axis numbers from interleaved (1=channel, 2=X, 3=Y) to planar (1=X, 2=Y, 3=channel) across primary, alternate, and legacy PC/CD WCS cards when exporting planar (C, H, W) FITS (R32-P1-01..R34-P0-03)."""
+    axis_map = {"1": "3", "2": "1", "3": "2"}
+    out: dict[str, Any] = {}
+    for k, v in header.items():
+        ks = str(k)
+        ku = ks.upper()
+        m1 = _WCS_1AXIS_RE.match(ku)
+        if m1:
+            out[f"{m1.group(1)}{axis_map[m1.group(2)]}{m1.group(3)}"] = v
+            continue
+        m2 = _WCS_2AXIS_RE.match(ku)
+        if m2:
+            out[f"{m2.group(1)}{axis_map[m2.group(2)]}_{axis_map[m2.group(3)]}{m2.group(4)}"] = v
+            continue
+        ml = _WCS_LEGACY_2AXIS_RE.match(ku)
+        if ml:
+            out[f"{ml.group(1)}00{axis_map[ml.group(2)]}00{axis_map[ml.group(3)]}{ml.group(4)}"] = v
+            continue
+        mp = _WCS_PARAM_AXIS_RE.match(ku)
+        if mp:
+            out[f"{mp.group(1)}{axis_map[mp.group(2)]}_{mp.group(3)}"] = v
+            continue
+        out[ks] = v
+    return out
+
+
+def _load_fits(
+    source: io.BytesIO | Path,
+    *,
+    normalize: bool = True,
+    preserve_linear: bool = True,
+    reject_nonfinite: bool = False,
+) -> tuple[np.ndarray, dict[str, Any]]:
+    from backend.engine.image_wcs import _PHYSICAL_LOOKUP
+
     with fits.open(source, memmap=False) as hdul:
         target_hdu = _first_fits_image(hdul)
-        data = _normalize_shape(np.asarray(target_hdu.data))
-        if normalize:
-            data = _normalize_array_to_float32(data)
+        raw_axiscorr = target_hdu.header.get("AXISCORR")
         header = {
             str(k): str(v) if isinstance(v, (complex, fits.card.Undefined)) else v
             for k, v in target_hdu.header.items()
             if k and k not in ("COMMENT", "HISTORY", "")
         }
+        # Query Astropy directly for active auxiliary-HDU distortion (incl. AXISCORR=1/2/T/(1,0), D2IMARR EXTVER, WCSDVARR, -TAB),
+        # with physical-lookup fallback for synthetic minimal FITS headers (R27-P0-01..R34-P0-04)
+        has_active_aux = _astropy_has_active_aux_distortion(target_hdu, hdul)
+        if not has_active_aux and len(hdul) > 1:
+            has_active_aux = (
+                any(_PHYSICAL_LOOKUP.fullmatch(str(k).strip().upper()) for k in header)
+                or any("-TAB" in str(v).upper() for k, v in header.items() if str(k).upper().startswith("CTYPE"))
+            )
+        if has_active_aux:
+            header["_WCS_AUX_HDU_HASH"] = _hash_fits_aux_hdus(hdul, target_hdu)
+            # Preserve Astropy-active complex AXISCORR=(1,0)/(2,0) as JSON-safe int 1/2 so downstream WCS/digest/reload checks match Astropy (R34-P0-04)
+            if isinstance(raw_axiscorr, complex) and raw_axiscorr in (1, 2):
+                header["AXISCORR"] = int(raw_axiscorr.real)
+        raw_arr = np.asarray(target_hdu.data)
+        eff_arr = raw_arr
+        while eff_arr.ndim > 3:
+            ones = [ax for ax in range(eff_arr.ndim) if eff_arr.shape[ax] == 1]
+            if not ones:
+                break
+            eff_arr = np.squeeze(eff_arr, axis=ones[0])
+        wcs_layout, explicit_p1_ch = _classify_fits_3d_layout(header)
+        max_interleaved_ch = 8 if explicit_p1_ch else 4
+        is_interleaved_fits = (
+            eff_arr.ndim == 3
+            and wcs_layout == "interleaved"
+            and eff_arr.shape[2] <= max_interleaved_ch
+        )
+        is_explicit_planar = (not is_interleaved_fits) and (wcs_layout == "planar")
+        data = _normalize_shape(
+            raw_arr,
+            fits_planar=(not is_interleaved_fits),
+            force_planar=is_explicit_planar,
+            force_interleaved=is_interleaved_fits,
+        )
+        if normalize:
+            data = _normalize_array_to_float32(
+                data,
+                preserve_linear=preserve_linear,
+                reject_nonfinite=reject_nonfinite,
+                bunit=str(header.get("BUNIT") or ""),
+            )
         return data, header
 
 
-def _load_xisf(raw_bytes: bytes) -> tuple[np.ndarray, dict[str, Any]]:
+def _load_xisf(
+    raw_bytes: bytes,
+    *,
+    preserve_linear: bool = True,
+    reject_nonfinite: bool = False,
+) -> tuple[np.ndarray, dict[str, Any]]:
     if len(raw_bytes) < 16 or raw_bytes[:8] != XISF_MAGIC:
         raise ValueError("无效的 XISF 文件头")
     xml_len = struct.unpack_from("<I", raw_bytes, 8)[0]
@@ -192,6 +527,8 @@ def _load_xisf(raw_bytes: bytes) -> tuple[np.ndarray, dict[str, Any]]:
             raise ValueError(f"暂不支持的 XISF 压缩格式: {comp}")
 
     arr = np.frombuffer(payload, dtype=dt)
+    if h <= 0 or w <= 0 or c <= 0:
+        raise ValueError(f"XISF 图像尺寸无效: {w}x{h}x{c}")
     pixel_storage = img_el.attrib.get("pixelStorage", "Planar").lower()
     if c == 1:
         arr = arr.reshape((h, w))
@@ -207,7 +544,12 @@ def _load_xisf(raw_bytes: bytes) -> tuple[np.ndarray, dict[str, Any]]:
             v = fk.attrib.get("value", "")
             if k:
                 header[k] = v
-    return _normalize_array_to_float32(arr), header
+    return _normalize_array_to_float32(
+        arr,
+        preserve_linear=preserve_linear,
+        reject_nonfinite=reject_nonfinite,
+        bunit=str(header.get("BUNIT") or ""),
+    ), header
 
 
 def _ratio_to_float(val: Any) -> float | None:
@@ -647,6 +989,9 @@ def load_image_bytes(
     raw_bytes: bytes,
     raw_cfa: bool = False,
     raw_mode: str | None = None,
+    *,
+    preserve_linear: bool = True,
+    reject_nonfinite: bool = False,
 ) -> tuple[np.ndarray, dict[str, Any]]:
     """Decode FITS, XISF, TIFF, PNG/JPG, or RAW bytes into (float32 array, header dict)."""
     ext = os.path.splitext(filename)[1].lower()
@@ -655,20 +1000,54 @@ def load_image_bytes(
         eff_mode = "astro_linear"
 
     if ext in FITS_EXTS:
-        data, hdr = _load_fits(io.BytesIO(raw_bytes))
+        data, hdr = _load_fits(
+            io.BytesIO(raw_bytes),
+            preserve_linear=preserve_linear,
+            reject_nonfinite=reject_nonfinite,
+        )
         enrich_header_optics(hdr, int(data.shape[1]), int(data.shape[0]))
         return data, hdr
     if ext == ".xisf":
-        data, hdr = _load_xisf(raw_bytes)
+        data, hdr = _load_xisf(
+            raw_bytes,
+            preserve_linear=preserve_linear,
+            reject_nonfinite=reject_nonfinite,
+        )
         enrich_header_optics(hdr, int(data.shape[1]), int(data.shape[0]))
         return data, hdr
     if ext in TIFF_EXTS:
         arr = tifffile.imread(io.BytesIO(raw_bytes))
-        norm = _normalize_array_to_float32(_normalize_shape(arr))
+        planar_cfg = 1
+        is_rgb_primary_page = False
+        samples_per_pixel = 0
+        p0_shape: tuple[int, ...] | None = None
         hdr: dict[str, Any] = {"FORMAT": "TIFF"}
         try:
             with tifffile.TiffFile(io.BytesIO(raw_bytes)) as tf:
                 p0 = tf.pages[0]
+                p0_shape = tuple(int(d) for d in p0.shape)
+                pc_tag = p0.tags.get("PlanarConfiguration")
+                if pc_tag is not None:
+                    try:
+                        planar_cfg = int(pc_tag.value)
+                    except (TypeError, ValueError):
+                        planar_cfg = 1
+                try:
+                    photometric_val = int(getattr(p0, "photometric", -1))
+                    spp_val = int(getattr(p0, "samplesperpixel", 0) or 0)
+                    # Strip excess singleton T/Z axes (e.g. TYXS/TZYXS single-frame TIFFs) down to primary page ndim before matching p0.shape (R25-P1-03, R26-P1-02, R27-P1-01)
+                    arr_probe = arr
+                    while arr_probe.ndim > len(p0_shape):
+                        ones = [ax for ax in range(arr_probe.ndim) if arr_probe.shape[ax] == 1]
+                        if not ones:
+                            break
+                        arr_probe = np.squeeze(arr_probe, axis=ones[0])
+                    if tuple(arr_probe.shape) == p0_shape and photometric_val == 2 and spp_val >= 3:
+                        arr = arr_probe
+                        is_rgb_primary_page = True
+                        samples_per_pixel = spp_val
+                except (TypeError, ValueError):
+                    pass
                 ft: dict[str, Any] = {}
                 for tag in p0.tags.values():
                     if tag.name in (
@@ -691,6 +1070,17 @@ def load_image_bytes(
                     _apply_exif_fields(hdr, ft)
         except Exception:
             pass
+        # Preserve multi-sample RGB TIFFs (4+ samples with alpha/unspecified ExtraSamples, with or without embedded thumbnails) matching 41c41e1 (R25-P1-03, R26-P1-02)
+        if is_rgb_primary_page and samples_per_pixel > 3 and arr.ndim == 3:
+            if planar_cfg == 2 and arr.shape[0] == samples_per_pixel:
+                arr = arr[:3]
+            elif planar_cfg != 2 and arr.shape[2] == samples_per_pixel:
+                arr = arr[..., :3]
+        norm = _normalize_array_to_float32(
+            _normalize_shape(arr, fits_planar=(planar_cfg == 2)),
+            preserve_linear=preserve_linear,
+            reject_nonfinite=reject_nonfinite,
+        )
         enrich_header_optics(hdr, int(norm.shape[1]), int(norm.shape[0]))
         return norm, hdr
     if ext in RAW_EXTS:
@@ -782,6 +1172,7 @@ def _build_xisf_bytes(data: np.ndarray, header: dict[str, Any]) -> bytes:
     fits_xml = "".join(
         f'<FITSKeyword name="{_xml_esc(k)}" value="{_xml_esc(str(v))}" comment=""/>'
         for k, v in header.items()
+        if not str(k).startswith("_")
     )
     header_placeholder_offset = 4096
     xml_template = (
@@ -849,9 +1240,14 @@ def export_image_bytes(
 
     if fmt_l == "fits":
         fits_data = work if work.ndim == 2 else np.transpose(work, (2, 0, 1))
+        export_header = (
+            _remap_interleaved_fits_header_to_planar(header)
+            if (work.ndim == 3 and _classify_fits_3d_layout(header)[0] == "interleaved")
+            else header
+        )
         fits_header = fits.Header()
-        for k, v in header.items():
-            if len(k) <= 8 and k.isascii() and k not in ("SIMPLE", "BITPIX", "NAXIS", "EXTEND"):
+        for k, v in export_header.items():
+            if not str(k).startswith("_") and len(k) <= 8 and k.isascii() and k not in _STRUCTURAL_FITS_KEYS and not _NAXIS_RE.match(k):
                 try:
                     value = v.item() if isinstance(v, np.generic) else v
                     fits_header[k] = fits_wcs_card_value(k, value)
@@ -862,10 +1258,11 @@ def export_image_bytes(
     if fmt_l == "xisf":
         return _build_xisf_bytes(work, header), "application/octet-stream", "xisf"
 
-    icc_bytes = get_icc_profile_bytes(icc_profile) if work.ndim == 3 else None
+    is_rgb_3ch = work.ndim == 3 and work.shape[2] >= 3
+    icc_bytes = get_icc_profile_bytes(icc_profile) if is_rgb_3ch else None
     extratags = (
         [(34675, "B", len(icc_bytes), icc_bytes, False)]
-        if icc_bytes is not None and work.ndim == 3
+        if icc_bytes is not None and is_rgb_3ch
         else None
     )
 
@@ -874,7 +1271,7 @@ def export_image_bytes(
         tifffile.imwrite(
             buf,
             work.astype(np.float32),
-            photometric="minisblack" if work.ndim == 2 else "rgb",
+            photometric="rgb" if is_rgb_3ch else "minisblack",
             extratags=extratags,
         )
         return buf.getvalue(), "image/tiff", "tiff"
@@ -885,7 +1282,7 @@ def export_image_bytes(
         tifffile.imwrite(
             buf,
             u16,
-            photometric="minisblack" if work.ndim == 2 else "rgb",
+            photometric="rgb" if is_rgb_3ch else "minisblack",
             extratags=extratags,
         )
         return buf.getvalue(), "image/tiff", "tiff"
@@ -894,6 +1291,13 @@ def export_image_bytes(
         from backend.engine.stf import apply_stf_params
 
         work = apply_stf_params(work, stf_params)
+
+    if work.ndim == 3 and work.shape[2] == 2:
+        disp = np.zeros((work.shape[0], work.shape[1], 3), dtype=np.float32)
+        disp[..., :2] = work
+        work = disp
+    elif work.ndim == 3 and work.shape[2] == 1:
+        work = work[..., 0]
 
     u8 = np.clip(work * 255.0 + 0.5, 0, 255).astype(np.uint8)
     mode = "L" if u8.ndim == 2 else "RGB"

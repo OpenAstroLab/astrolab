@@ -8,7 +8,7 @@
 def format_ra(ra_deg: float) -> str
 ```
 
-[Source](../../../../../backend/engine/astrometry.py#L36-L40)
+[Source](../../../../../backend/engine/astrometry.py#L38-L42)
 
 ## `format_dec`
 
@@ -16,7 +16,7 @@ def format_ra(ra_deg: float) -> str
 def format_dec(dec_deg: float) -> str
 ```
 
-[Source](../../../../../backend/engine/astrometry.py#L43-L48)
+[Source](../../../../../backend/engine/astrometry.py#L45-L50)
 
 ## `lookup_dso`
 
@@ -24,7 +24,7 @@ def format_dec(dec_deg: float) -> str
 def lookup_dso(query: str) -> tuple[str, str, float, float, float, str] | None
 ```
 
-[Source](../../../../../backend/engine/astrometry.py#L51-L52)
+[Source](../../../../../backend/engine/astrometry.py#L53-L54)
 
 ## `build_tan_wcs_header`
 
@@ -34,17 +34,17 @@ def build_tan_wcs_header( width: int, height: int, ra_deg: float, dec_deg: float
 
 > Build standard FITS TAN-projection WCS header keywords.
 
-[Source](../../../../../backend/engine/astrometry.py#L55-L91) · [Call site in test_v5.py](../../../../../backend/tests/test_v5.py#L68) · [Call site in test_v8.py](../../../../../backend/tests/test_v8.py#L34)
+[Source](../../../../../backend/engine/astrometry.py#L57-L93) · [Call site in test_v5.py](../../../../../backend/tests/test_v5.py#L68) · [Call site in test_v8.py](../../../../../backend/tests/test_v8.py#L34)
 
 ## `parse_wcs`
 
 ```python
-def parse_wcs(header: dict[str, Any], width: int, height: int) -> WCS | None
+def parse_wcs(header: Mapping[str, Any] | None, width: int, height: int) -> WCS | None
 ```
 
-> Parse an astropy WCS object from a document header dictionary, or return None.
+> Parse an astropy primary celestial WCS object from a header mapping (supporting Fortran D exponents, LONPOLE/LATPOLE, TPV/PV, and arbitrary-order SIP while excluding alternate WCS cards and uncoupled higher-axis >=3 -TAB lookups) (R26-P0-02..R34-P0-02).
 
-[Source](../../../../../backend/engine/astrometry.py#L94-L132) · [Call site in test_fits_regressions.py](../../../../../backend/tests/test_fits_regressions.py#L256) · [Call site in test_v5.py](../../../../../backend/tests/test_v5.py#L69) · [Call site in test_v8.py](../../../../../backend/tests/test_v8.py#L35)
+[Source](../../../../../backend/engine/astrometry.py#L107-L166) · [Call site in test_fits_regressions.py](../../../../../backend/tests/test_fits_regressions.py#L256) · [Call site in test_openastroai_plugin.py](../../../../../backend/tests/test_openastroai_plugin.py#L4507) · [Call site in test_v5.py](../../../../../backend/tests/test_v5.py#L69)
 
 ## `detect_external_solvers`
 
@@ -54,7 +54,7 @@ def detect_external_solvers() -> dict[str, str | None]
 
 > Detect optional external plate solvers installed locally on macOS.
 
-[Source](../../../../../backend/engine/astrometry.py#L135-L143) · [Call site in test_v45.py](../../../../../backend/tests/test_v45.py#L83)
+[Source](../../../../../backend/engine/astrometry.py#L169-L177) · [Call site in test_v45.py](../../../../../backend/tests/test_v45.py#L83)
 
 ## `solve_with_astap`
 
@@ -64,7 +64,7 @@ def solve_with_astap( data: np.ndarray, ra_hint_deg: float | None = None, dec_hi
 
 > Invoke local ASTAP binary if installed to produce a blind/hinted TAN WCS header.
 
-[Source](../../../../../backend/engine/astrometry.py#L146-L172)
+[Source](../../../../../backend/engine/astrometry.py#L180-L206)
 
 ## `match_catalog_stars_with_mag`
 
@@ -74,7 +74,7 @@ def match_catalog_stars_with_mag( data: np.ndarray, header: dict[str, Any], ) ->
 
 > Project SQLite/REF_STARS catalog via WCS and extract local aperture fluxes, mag, and B-V.
 
-[Source](../../../../../backend/engine/astrometry.py#L175-L268)
+[Source](../../../../../backend/engine/astrometry.py#L209-L302)
 
 ## `match_catalog_stars_for_spcc`
 
@@ -84,7 +84,7 @@ def match_catalog_stars_for_spcc( data: np.ndarray, header: dict[str, Any], ) ->
 
 > Project SQLite/REF_STARS catalog via WCS and extract local aperture RGB fluxes + B-V color index.
 
-[Source](../../../../../backend/engine/astrometry.py#L271-L287) · [Call site in test_v45.py](../../../../../backend/tests/test_v45.py#L77)
+[Source](../../../../../backend/engine/astrometry.py#L305-L321) · [Call site in test_v45.py](../../../../../backend/tests/test_v45.py#L77)
 
 ## `invalidate_quad_cache`
 
@@ -94,7 +94,7 @@ def invalidate_quad_cache() -> None
 
 > Clear cached sky quad-hash k-d tree after custom catalog updates.
 
-[Source](../../../../../backend/engine/astrometry.py#L293-L296)
+[Source](../../../../../backend/engine/astrometry.py#L327-L330)
 
 ## `_get_dedup_sky_coords`
 
@@ -104,7 +104,7 @@ def _get_dedup_sky_coords() -> np.ndarray
 
 > Return deduplicated catalog (ra, dec) sorted brightest-first, skipping pairs < 0.02 deg.
 
-[Source](../../../../../backend/engine/astrometry.py#L299-L319)
+[Source](../../../../../backend/engine/astrometry.py#L333-L353)
 
 ## `_quad_descriptor`
 
@@ -114,7 +114,7 @@ def _quad_descriptor(pts4: np.ndarray) -> tuple[np.ndarray, int, int, int, int] 
 
 > Compute canonical 4D geometric hash invariant for a 4-point quad.
 
-[Source](../../../../../backend/engine/astrometry.py#L322-L357)
+[Source](../../../../../backend/engine/astrometry.py#L356-L391)
 
 ## `_quad_descriptor._proj`
 
@@ -122,7 +122,7 @@ def _quad_descriptor(pts4: np.ndarray) -> tuple[np.ndarray, int, int, int, int] 
 def _proj(pa: np.ndarray, pb: np.ndarray, pc: np.ndarray, pd: np.ndarray) -> tuple[float, float, float, float]
 ```
 
-[Source](../../../../../backend/engine/astrometry.py#L338-L345)
+[Source](../../../../../backend/engine/astrometry.py#L372-L379)
 
 ## `_get_sky_quad_index`
 
@@ -130,7 +130,7 @@ def _proj(pa: np.ndarray, pb: np.ndarray, pc: np.ndarray, pd: np.ndarray) -> tup
 def _get_sky_quad_index() -> tuple[cKDTree | None, list[dict[str, Any]], np.ndarray]
 ```
 
-[Source](../../../../../backend/engine/astrometry.py#L360-L415)
+[Source](../../../../../backend/engine/astrometry.py#L394-L449)
 
 ## `_fit_similarity_2d`
 
@@ -140,7 +140,7 @@ def _fit_similarity_2d(src: np.ndarray, dst: np.ndarray) -> np.ndarray | None
 
 > Closed-form 2D similarity (rotation + uniform scale + translation) from src (N,2) to dst (N,2).
 
-[Source](../../../../../backend/engine/astrometry.py#L418-L433)
+[Source](../../../../../backend/engine/astrometry.py#L452-L467)
 
 ## `blind_solve_quad_hash`
 
@@ -150,7 +150,7 @@ def blind_solve_quad_hash( stars: list[dict[str, float]], width: int, height: in
 
 > Blindly solve sky RA/Dec/scale/rotation from star positions using 4-star geometric quad hashing.
 
-[Source](../../../../../backend/engine/astrometry.py#L436-L586) · [Call site in test_v5.py](../../../../../backend/tests/test_v5.py#L88)
+[Source](../../../../../backend/engine/astrometry.py#L470-L620) · [Call site in test_v5.py](../../../../../backend/tests/test_v5.py#L88)
 
 ## `fit_sip_distortion`
 
@@ -160,7 +160,7 @@ def fit_sip_distortion( header: dict[str, Any], width: int, height: int, matched
 
 > Fit 2nd-order TAN-SIP distortion polynomial coefficients from matched star pairs.
 
-[Source](../../../../../backend/engine/astrometry.py#L589-L648) · [Call site in test_v5.py](../../../../../backend/tests/test_v5.py#L96)
+[Source](../../../../../backend/engine/astrometry.py#L623-L682) · [Call site in test_v5.py](../../../../../backend/tests/test_v5.py#L96)
 
 ## `wcs_reproject_image`
 
@@ -170,7 +170,7 @@ def wcs_reproject_image( src_data: np.ndarray, src_header: dict[str, Any], dst_h
 
 > Reproject src_data from src_header WCS grid onto dst_header WCS grid (cross-FOV registration).
 
-[Source](../../../../../backend/engine/astrometry.py#L651-L678) · [Call site in test_fits_regressions.py](../../../../../backend/tests/test_fits_regressions.py#L250) · [Call site in test_v5.py](../../../../../backend/tests/test_v5.py#L103)
+[Source](../../../../../backend/engine/astrometry.py#L685-L712) · [Call site in test_fits_regressions.py](../../../../../backend/tests/test_fits_regressions.py#L250) · [Call site in test_v5.py](../../../../../backend/tests/test_v5.py#L103)
 
 ## `solve_astrometry`
 
@@ -180,7 +180,7 @@ def solve_astrometry( data: np.ndarray, header: dict[str, Any], object_hint: str
 
 > Solve TAN/TAN-SIP WCS via ASTAP, quad-hash blind solver, or optical center hint.
 
-[Source](../../../../../backend/engine/astrometry.py#L681-L842) · [Call site in test_v4.py](../../../../../backend/tests/test_v4.py#L28)
+[Source](../../../../../backend/engine/astrometry.py#L715-L876) · [Call site in test_v4.py](../../../../../backend/tests/test_v4.py#L28)
 
 ## `compute_annotations`
 
@@ -190,7 +190,7 @@ def compute_annotations( header: dict[str, Any], width: int, height: int, show_g
 
 > Project RA/Dec grid, multi-catalog DSO ellipses, photometric stars, and N-E compass to pixel coords.
 
-[Source](../../../../../backend/engine/astrometry.py#L845-L1063) · [Call site in test_v4.py](../../../../../backend/tests/test_v4.py#L40) · [Call site in test_v5.py](../../../../../backend/tests/test_v5.py#L56)
+[Source](../../../../../backend/engine/astrometry.py#L879-L1097) · [Call site in test_v4.py](../../../../../backend/tests/test_v4.py#L40) · [Call site in test_v5.py](../../../../../backend/tests/test_v5.py#L56)
 
 ## `render_annotated_png`
 
@@ -200,4 +200,4 @@ def render_annotated_png( data: np.ndarray, header: dict[str, Any], stf_enabled:
 
 > Burn-in vector WCS grid, multi-catalog ellipses, decluttered labels, N-E compass, and optional observatory nameplate.
 
-[Source](../../../../../backend/engine/astrometry.py#L1066-L1186) · [Call site in test_v5.py](../../../../../backend/tests/test_v5.py#L61) · [Call site in test_v7.py](../../../../../backend/tests/test_v7.py#L192)
+[Source](../../../../../backend/engine/astrometry.py#L1100-L1220) · [Call site in test_v5.py](../../../../../backend/tests/test_v5.py#L61) · [Call site in test_v7.py](../../../../../backend/tests/test_v7.py#L192)

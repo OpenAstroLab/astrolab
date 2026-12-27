@@ -16,7 +16,7 @@ def get_gpu_backend_status() -> dict[str, Any]
 def apply_gpu_dehaze(req: GPUDehazeRequest) -> dict[str, Any]
 ```
 
-[Source](../../../../../backend/api/v10_routes.py#L62-L66)
+[Source](../../../../../backend/api/v10_routes.py#L62-L70)
 
 ## `apply_gpu_bxt`
 
@@ -24,7 +24,7 @@ def apply_gpu_dehaze(req: GPUDehazeRequest) -> dict[str, Any]
 def apply_gpu_bxt(req: GPUBXTRequest) -> dict[str, Any]
 ```
 
-[Source](../../../../../backend/api/v10_routes.py#L70-L80)
+[Source](../../../../../backend/api/v10_routes.py#L74-L88)
 
 ## `apply_gpu_tgv`
 
@@ -32,7 +32,7 @@ def apply_gpu_bxt(req: GPUBXTRequest) -> dict[str, Any]
 def apply_gpu_tgv(req: GPUTGVRequest) -> dict[str, Any]
 ```
 
-[Source](../../../../../backend/api/v10_routes.py#L84-L88)
+[Source](../../../../../backend/api/v10_routes.py#L92-L100)
 
 ## `apply_gpu_wavelet`
 
@@ -40,7 +40,7 @@ def apply_gpu_tgv(req: GPUTGVRequest) -> dict[str, Any]
 def apply_gpu_wavelet(req: GPUWaveletRequest) -> dict[str, Any]
 ```
 
-[Source](../../../../../backend/api/v10_routes.py#L92-L96)
+[Source](../../../../../backend/api/v10_routes.py#L104-L112)
 
 ## `trigger_memory_relief`
 
@@ -48,7 +48,7 @@ def apply_gpu_wavelet(req: GPUWaveletRequest) -> dict[str, Any]
 def trigger_memory_relief() -> dict[str, Any]
 ```
 
-[Source](../../../../../backend/api/v10_routes.py#L100-L104)
+[Source](../../../../../backend/api/v10_routes.py#L116-L120)
 
 ## `run_gpu_self_test`
 
@@ -56,4 +56,4 @@ def trigger_memory_relief() -> dict[str, Any]
 def run_gpu_self_test(full_42mp: bool = False) -> dict[str, Any]
 ```
 
-[Source](../../../../../backend/api/v10_routes.py#L108-L109)
+[Source](../../../../../backend/api/v10_routes.py#L124-L125)
